@@ -15,7 +15,7 @@ const MouseFollower = () => {
       updatePref();
       mq.addEventListener?.('change', updatePref);
       return () => mq.removeEventListener?.('change', updatePref);
-    } catch {
+    } catch (_) {
       // no-op
     }
   }, []);
