@@ -454,7 +454,7 @@ const Career = () => {
 
         .jobs-grid {
           display: grid;
-          gap: 1.5rem;
+          gap: 0.9rem;
           grid-template-columns: minmax(0, 1fr);
           margin-top: 1.25rem;
           width: 100%;
@@ -469,30 +469,30 @@ const Career = () => {
           background: rgba(10, 14, 22, 0.88);
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
-          border: 1px solid rgba(250,204,21,0.22);
-          border-radius: 14px;
-          padding: clamp(1.35rem, 2.5vw, 2rem);
+          border: 1px solid rgba(250,204,21,0.2);
+          border-radius: 12px;
+          padding: 16px 20px;
           position: relative;
           overflow: hidden;
           min-width: 0;
           max-width: 100%;
           width: 100%;
           box-sizing: border-box;
-          transition: all 0.25s ease;
-          box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+          transition: all 0.2s ease;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
         }
 
         .job-card:hover {
-          border-color: rgba(250,204,21,0.52);
+          border-color: rgba(250,204,21,0.5);
           transform: translateY(-2px);
-          box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(250,204,21,0.18);
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(250,204,21,0.16);
         }
 
         /* Matrix green corner accent */
         .job-card::after {
           content: '';
           position: absolute; top: 0; right: 0;
-          width: 80px; height: 80px;
+          width: 64px; height: 64px;
           background: radial-gradient(circle at top right, rgba(57,255,20,0.08), transparent 70%);
           pointer-events: none;
         }
@@ -502,8 +502,8 @@ const Career = () => {
           align-items: center;
           justify-content: space-between;
           flex-wrap: wrap;
-          gap: 0.75rem;
-          margin-bottom: 0.85rem;
+          gap: 0.5rem;
+          margin-bottom: 0.5rem;
           min-width: 0;
         }
 
@@ -555,32 +555,42 @@ const Career = () => {
 
         .job-title {
           font-family: 'Orbitron', sans-serif;
-          font-size: clamp(1.05rem, 2.2vw, 1.35rem);
+          font-size: clamp(0.98rem, 1.8vw, 1.15rem);
           font-weight: 800; color: #fff;
-          margin-bottom: 0.75rem; letter-spacing: 0.04em;
+          margin-bottom: 0.45rem; letter-spacing: 0.03em;
           line-height: 1.3;
           overflow-wrap: anywhere;
           word-break: break-word;
+          transition: color 0.15s;
         }
+        .job-title.clickable { cursor: pointer; }
+        .job-title.clickable:hover { color: #facc15; }
 
         .job-description {
-          color: rgba(226,232,240,0.78);
-          font-size: clamp(0.85rem, 1.3vw, 0.94rem);
-          line-height: 1.7;
-          margin-bottom: 1.1rem;
-          white-space: pre-wrap;
+          color: rgba(203,213,225,0.75);
+          font-size: 0.86rem;
+          line-height: 1.55;
+          margin-bottom: 0.85rem;
           overflow-wrap: anywhere;
           word-break: break-word;
           display: -webkit-box;
-          -webkit-line-clamp: 4;
+          -webkit-line-clamp: 2;
           -webkit-box-orient: vertical;
           overflow: hidden;
         }
 
         .job-divider {
           height: 1px;
-          background: linear-gradient(90deg, rgba(250,204,21,0.28), rgba(57,255,20,0.16), transparent);
-          margin-bottom: 1.25rem;
+          background: linear-gradient(90deg, rgba(250,204,21,0.22), rgba(57,255,20,0.12), transparent);
+          margin-bottom: 0.8rem;
+        }
+
+        .job-footer-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.75rem;
+          flex-wrap: wrap;
         }
 
         /* ── Career Job Details Modal ── */
@@ -849,40 +859,51 @@ const Career = () => {
                       </div>
                     </div>
 
-                    <h3 className="job-title">{job.title}</h3>
+                    <h3
+                      className="job-title clickable"
+                      onClick={() => setSelectedJob(job)}
+                    >
+                      {job.title}
+                    </h3>
                     <p className="job-description">{job.description}</p>
-
-                    {job.apply_deadline && (
-                      <p style={{ fontSize: "0.72rem", fontFamily: "'Share Tech Mono', monospace", color: "rgba(250,204,21,0.8)", marginBottom: "1rem" }}>
-                        // Apply by: {new Date(job.apply_deadline + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
-                      </p>
-                    )}
 
                     <div className="job-divider" />
 
-                    <div className="modal-actions">
-                      <button onClick={() => handleApplyJob(job.id)} className="btn-primary">
-                        APPLY NOW
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedJob(job)}
-                        style={{
-                          padding: "0.65rem 1.5rem",
-                          background: "rgba(250,204,21,0.06)",
-                          color: "#facc15",
-                          fontFamily: "'Orbitron', monospace",
-                          fontSize: "0.74rem",
-                          fontWeight: 700,
-                          letterSpacing: "1.5px",
-                          textTransform: "uppercase",
-                          border: "1px solid rgba(250,204,21,0.38)",
-                          borderRadius: "6px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        VIEW DETAILS
-                      </button>
+                    <div className="job-footer-row">
+                      <span style={{ fontSize: "0.7rem", fontFamily: "'Share Tech Mono', monospace", color: "rgba(250,204,21,0.75)" }}>
+                        {job.apply_deadline
+                          ? `// Apply by ${new Date(job.apply_deadline + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+                          : "// Accepting applications"}
+                      </span>
+
+                      <div className="modal-actions">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedJob(job)}
+                          style={{
+                            padding: "0.52rem 1.1rem",
+                            background: "rgba(250,204,21,0.06)",
+                            color: "#facc15",
+                            fontFamily: "'Orbitron', monospace",
+                            fontSize: "0.68rem",
+                            fontWeight: 700,
+                            letterSpacing: "1.2px",
+                            textTransform: "uppercase",
+                            border: "1px solid rgba(250,204,21,0.38)",
+                            borderRadius: "6px",
+                            cursor: "pointer",
+                          }}
+                        >
+                          VIEW DETAILS
+                        </button>
+                        <button
+                          onClick={() => handleApplyJob(job.id)}
+                          className="btn-primary"
+                          style={{ padding: "0.52rem 1.25rem", fontSize: "0.68rem" }}
+                        >
+                          APPLY NOW
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </motion.div>
@@ -905,10 +926,19 @@ const Career = () => {
 
                   <div className="job-divider" />
 
-                  <div className="modal-actions">
-                    <button onClick={handleApply} className="btn-primary">
-                      APPLY NOW
-                    </button>
+                  <div className="job-footer-row">
+                    <span style={{ fontSize: "0.7rem", fontFamily: "'Share Tech Mono', monospace", color: "rgba(74,222,128,0.75)" }}>
+                      // Students · Rolling applications
+                    </span>
+                    <div className="modal-actions">
+                      <button
+                        onClick={handleApply}
+                        className="btn-primary"
+                        style={{ padding: "0.52rem 1.25rem", fontSize: "0.68rem" }}
+                      >
+                        APPLY NOW
+                      </button>
+                    </div>
                   </div>
                 </div>
               </motion.div>
