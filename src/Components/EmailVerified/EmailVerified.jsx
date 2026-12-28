@@ -26,8 +26,6 @@ export default function EmailVerified() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
         @keyframes glitchBlink {
           0%, 94%, 100% { opacity: 1; text-shadow: 0 0 10px #facc15, 0 0 40px rgba(250,204,21,0.2); }
           95%            { opacity: 0.2; text-shadow: 5px 0 #facc15; }

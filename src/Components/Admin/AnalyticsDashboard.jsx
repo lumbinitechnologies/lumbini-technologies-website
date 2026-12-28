@@ -180,77 +180,98 @@ const AnalyticsDashboard = () => {
   const navigate = useNavigate();
   const [visitors, setVisitors] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [tab, setTab] = useState("OVERVIEW");
   const [glitch, setGlitch] = useState(false);
-  const [bootLines, setBootLines] = useState([]);
-  const [booted, setBooted] = useState(false);
-  const mounted = useRef(false);
+  const mounted = useRef(true);
   const canvasRef = useRef(null);
   const rafRef = useRef(null);
 
-  const BOOT = [
-    "> BOOT   :: OMNIVISION ANALYTICS v3.7",
-    "> AUTH   :: OPERATOR CREDENTIALS VERIFIED",
-    "> NODE   :: supabase [CONNECTED]",
-    "> PROBE  :: SCANNING VISITOR MATRIX...",
-    "> CRYPTO :: DECRYPTING BEHAVIORAL LOGS...",
-    "> SHIELD :: FIREWALL BYPASS 7X — OK",
-    "> STATUS :: ALL SYSTEMS NOMINAL.",
-    "> ACCESS GRANTED — WELCOME, OPERATOR ◈",
-  ];
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const { data, error } = await supabase
+        .from("visitors")
+        .select("*")
+        .order("visited_at", { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      if (mounted.current) setVisitors(data || []);
+    } catch (e) {
+      console.error(e);
+      if (mounted.current) setLoadError(e.message || "Failed to load analytics.");
+    } finally {
+      if (mounted.current) setLoading(false);
+    }
+  }, []);
 
-  /* boot */
+  /* load immediately on mount — no 2.9s blocking fake boot screen */
   useEffect(() => {
     mounted.current = true;
-    let i = 0;
-    const iv = setInterval(() => {
-      setBootLines((p) => [...p, BOOT[i]]); i++;
-      if (i >= BOOT.length) { clearInterval(iv); setTimeout(() => { if (mounted.current) { setBooted(true); loadData(); } }, 700); }
-    }, 270);
-    return () => { mounted.current = false; clearInterval(iv); };
-  }, []);
+    loadData();
+    return () => {
+      mounted.current = false;
+    };
+  }, [loadData]);
 
   /* glitch */
   useEffect(() => {
-    if (!booted) return;
-    const iv = setInterval(() => { if (Math.random() > 0.65) { setGlitch(true); setTimeout(() => setGlitch(false), 160); } }, 4200);
+    const iv = setInterval(() => {
+      if (document.hidden) return;
+      if (Math.random() > 0.65) {
+        setGlitch(true);
+        setTimeout(() => { if (mounted.current) setGlitch(false); }, 160);
+      }
+    }, 4200);
     return () => clearInterval(iv);
-  }, [booted]);
+  }, []);
 
-  /* matrix rain */
+  /* matrix rain — throttled to ~15fps and paused when hidden */
   useEffect(() => {
-    if (!booted || !canvasRef.current) return;
+    if (!canvasRef.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
     const cv = canvasRef.current;
     const ctx = cv.getContext("2d");
-    const resize = () => { cv.width = window.innerWidth; cv.height = window.innerHeight; };
-    resize(); window.addEventListener("resize", resize);
-    const chars = "アイウエオカキクサシスセソ01ABCDEF◈⬡▣★░▒▓◆◇".split("");
-    let cols = Math.floor(cv.width / 18);
-    let drops = Array(cols).fill(1);
-    const draw = () => {
-      ctx.fillStyle = "rgba(3,5,8,0.055)";
-      ctx.fillRect(0, 0, cv.width, cv.height);
-      drops.forEach((y, i) => {
-        const ch = chars[Math.floor(Math.random() * chars.length)];
-        ctx.fillStyle = `rgba(250,204,21,${Math.random() * 0.1 + 0.03})`;
-        ctx.font = "12px 'Space Mono',monospace";
-        ctx.fillText(ch, i * 18, y * 18);
-        if (y * 18 > cv.height && Math.random() > 0.975) drops[i] = 0;
-        drops[i]++;
-      });
-      rafRef.current = requestAnimationFrame(draw);
-    };
-    draw();
-    return () => { cancelAnimationFrame(rafRef.current); window.removeEventListener("resize", resize); };
-  }, [booted]);
+    let cols = 0;
+    let drops = [];
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data } = await supabase.from("visitors").select("*").order("visited_at", { ascending: false }).limit(500);
-      if (mounted.current) setVisitors(data || []);
-    } catch (e) { console.error(e); }
-    finally { if (mounted.current) setLoading(false); }
+    const resize = () => {
+      cv.width = window.innerWidth;
+      cv.height = window.innerHeight;
+      cols = Math.floor(cv.width / 22);
+      drops = Array(cols).fill(1);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    const chars = "アイウエオカキクサシスセソ01ABCDEF◈⬡▣★░▒▓◆◇".split("");
+    let lastDraw = 0;
+    const FRAME_MS = 66; // ~15 FPS instead of 60 FPS
+
+    const draw = (ts) => {
+      rafRef.current = requestAnimationFrame(draw);
+      if (document.hidden || ts - lastDraw < FRAME_MS) return;
+      lastDraw = ts;
+
+      ctx.fillStyle = "rgba(3,5,8,0.08)";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = "rgba(250,204,21,0.08)";
+      ctx.font = "12px 'Space Mono',monospace";
+      for (let i = 0; i < drops.length; i++) {
+        const y = drops[i];
+        const ch = chars[Math.floor(Math.random() * chars.length)];
+        ctx.fillText(ch, i * 22, y * 18);
+        if (y * 18 > cv.height && Math.random() > 0.96) drops[i] = 0;
+        drops[i]++;
+      }
+    };
+    rafRef.current = requestAnimationFrame(draw);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      window.removeEventListener("resize", resize);
+    };
   }, []);
 
   /* ── derived ── */
@@ -325,29 +346,10 @@ const AnalyticsDashboard = () => {
   const TABS = ["OVERVIEW", "GEO", "DEVICES", "THREATS", "LOG"];
   const TAB_ICO = { OVERVIEW: "◈", GEO: "⬡", DEVICES: "▣", THREATS: "⚡", LOG: "≡" };
 
-  /* ── BOOT SCREEN ── */
-  if (!booted) return (
-    <div style={{ minHeight: "100vh", background: "transparent", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Space Mono',monospace", padding: "0 24px" }}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap');
-        @keyframes an-bootfade{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
-        @keyframes an-blink{50%{opacity:0}}
-      `}</style>
-      <div style={{ width: "min(520px,100%)" }}>
-        <div style={{ fontFamily: "'Syne',sans-serif", fontWeight: 800, fontSize: "clamp(1.3rem,5vw,2rem)", color: "#facc15", textShadow: "0 0 30px rgba(250,204,21,0.6)", marginBottom: 32, letterSpacing: "0.06em" }}>◈ OMNIVISION//SYS</div>
-        {bootLines.map((l, i) => (
-          <div key={i} style={{ fontSize: "clamp(9px,2.5vw,11px)", color: i === bootLines.length - 1 ? "#facc15" : "#39ff14", textShadow: i === bootLines.length - 1 ? "0 0 10px #facc15" : "0 0 6px rgba(57,255,20,0.5)", marginBottom: 8, animation: "an-bootfade 0.25s ease forwards" }}>{l}</div>
-        ))}
-        <span style={{ display: "inline-block", width: 8, height: 14, background: "#facc15", boxShadow: "0 0 10px #facc15", animation: "an-blink 0.7s step-start infinite", verticalAlign: "middle", marginTop: 8 }} />
-      </div>
-    </div>
-  );
-
   /* ── MAIN ── */
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@700;800&display=swap');
         *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
         :root{
           --y:#facc15;--g:#39ff14;--b:#60a5fa;--r:#f87171;--o:#fb923c;--p:#a78bfa;
@@ -520,6 +522,13 @@ const AnalyticsDashboard = () => {
             <div className="an-load">
               <div className="an-load-txt">DECRYPTING VISITOR MATRIX...</div>
               <div className="an-load-bar"><div className="an-load-fill" /></div>
+            </div>
+          ) : loadError ? (
+            <div className="an-load">
+              <div className="an-load-txt" style={{ color: "#f87171", textShadow: "none" }}>
+                // ERROR: {loadError}
+              </div>
+              <button className="an-sync" onClick={loadData}>↻ RETRY</button>
             </div>
           ) : (
             <div className="an-body">

@@ -1,43 +1,43 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, useSpring } from 'framer-motion';
 
 // A lightweight, global mouse-follow glow. Hidden on mobile and respects reduced motion.
 const MouseFollower = () => {
-  const [isReduced, setIsReduced] = useState(false);
-  const mouseX = useSpring(0, { stiffness: 200, damping: 30, mass: 0.2 });
-  const mouseY = useSpring(0, { stiffness: 200, damping: 30, mass: 0.2 });
-  const rafRef = useRef(null);
+  const [enabled, setEnabled] = useState(false);
+  const mouseX = useSpring(-200, { stiffness: 700, damping: 45, mass: 0.15 });
+  const mouseY = useSpring(-200, { stiffness: 700, damping: 45, mass: 0.15 });
 
   useEffect(() => {
     try {
-      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-      const updatePref = () => setIsReduced(mq.matches);
+      const mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const mqSmall = window.matchMedia('(max-width: 768px)');
+      const updatePref = () => setEnabled(!(mqReduce.matches || mqSmall.matches));
       updatePref();
-      mq.addEventListener?.('change', updatePref);
-      return () => mq.removeEventListener?.('change', updatePref);
+      mqReduce.addEventListener?.('change', updatePref);
+      mqSmall.addEventListener?.('change', updatePref);
+      return () => {
+        mqReduce.removeEventListener?.('change', updatePref);
+        mqSmall.removeEventListener?.('change', updatePref);
+      };
     } catch {
       // no-op
     }
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     const handleMove = (e) => {
-      // Use rAF to batch updates
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      rafRef.current = requestAnimationFrame(() => {
-        mouseX.set(e.clientX);
-        mouseY.set(e.clientY);
-      });
+      mouseX.set(e.clientX);
+      mouseY.set(e.clientY);
     };
 
     window.addEventListener('mousemove', handleMove, { passive: true });
     return () => {
       window.removeEventListener('mousemove', handleMove);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [mouseX, mouseY]);
+  }, [enabled, mouseX, mouseY]);
 
-  if (isReduced) return null;
+  if (!enabled) return null;
 
   return (
     <motion.div

@@ -16,13 +16,14 @@ export default defineConfig(() => ({
   build: {
     outDir: "dist",
     assetsDir: "assets",
-
-    // 👇 ADD THIS LINE
     chunkSizeWarningLimit: 1000,
-
     rollupOptions: {
       output: {
-        manualChunks: undefined,
+        manualChunks: {
+          "react-vendor": ["react", "react-dom", "react-router-dom"],
+          "framer-motion": ["framer-motion"],
+          "supabase": ["@supabase/supabase-js"],
+        },
       },
     },
   },

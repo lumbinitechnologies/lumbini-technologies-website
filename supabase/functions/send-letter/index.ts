@@ -8,7 +8,7 @@
 //
 // Optional (email sending via Resend):
 // - RESEND_API_KEY
-// - FROM_EMAIL (e.g. "Lumbini HR <hr@yourdomain.com>")
+// - FROM_EMAIL (default: "Lumbini Technologies <admin@lumbinitechnologies.com>")
 //
 // Storage:
 // - Create a bucket named "letters" (private recommended).
@@ -327,7 +327,9 @@ Deno.serve(async (req) => {
 
     let emailSent = false;
     const resendKey = Deno.env.get("RESEND_API_KEY");
-    const fromEmail = Deno.env.get("FROM_EMAIL");
+    const fromEmail =
+      Deno.env.get("FROM_EMAIL") ||
+      "Lumbini Technologies <admin@lumbinitechnologies.com>";
 
     if (resendKey && fromEmail) {
       const subject =

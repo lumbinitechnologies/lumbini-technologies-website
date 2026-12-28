@@ -67,8 +67,6 @@ const Blogs = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
         @keyframes glitchBlink{0%,93%,100%{opacity:1;text-shadow:0 0 12px #facc15}94%{opacity:.2;text-shadow:4px 0 #facc15}97%{opacity:.8;text-shadow:-3px 0 #facc15}}
         @keyframes termCursor{0%,100%{opacity:1}50%{opacity:0}}
         @keyframes scanline{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}

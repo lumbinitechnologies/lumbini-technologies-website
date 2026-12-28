@@ -6,29 +6,53 @@ const AnimatedBackground = () => {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     let animId;
     const isMobile = window.innerWidth <= 768;
-    const DPR = Math.min(window.devicePixelRatio || 1, isMobile ? 1 : 2);
+    const DPR = Math.min(window.devicePixelRatio || 1, isMobile ? 1 : 1.5);
+
+    const ctx = canvas.getContext("2d");
+
+    /* Offscreen trail canvas */
+    const trail = document.createElement("canvas");
+    const tctx = trail.getContext("2d");
+
+    /* Pre-rendered white/blue star glow sprite — avoids 220x createRadialGradient() per frame */
+    const starSprite = document.createElement("canvas");
+    starSprite.width = 32;
+    starSprite.height = 32;
+    const sctx = starSprite.getContext("2d");
+    const sg0 = sctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    sg0.addColorStop(0, "rgba(255,255,255,1)");
+    sg0.addColorStop(0.25, "rgba(220,230,255,0.6)");
+    sg0.addColorStop(1, "rgba(220,230,255,0)");
+    sctx.fillStyle = sg0;
+    sctx.fillRect(0, 0, 32, 32);
 
     const resize = () => {
       canvas.width = window.innerWidth * DPR;
       canvas.height = window.innerHeight * DPR;
+      trail.width = canvas.width;
+      trail.height = canvas.height;
     };
     resize();
     window.addEventListener("resize", resize);
 
-    const ctx = canvas.getContext("2d");
-
     let mx = canvas.width / 2;
     let my = canvas.height / 2;
     const onMove = (e) => { mx = e.clientX * DPR; my = e.clientY * DPR; };
-    const onTouch = (e) => { mx = e.touches[0].clientX * DPR; my = e.touches[0].clientY * DPR; };
-    window.addEventListener("mousemove", onMove);
+    const onTouch = (e) => {
+      if (e.touches?.[0]) {
+        mx = e.touches[0].clientX * DPR;
+        my = e.touches[0].clientY * DPR;
+      }
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
     window.addEventListener("touchmove", onTouch, { passive: true });
 
     /* ── STARS ── */
-    const STAR_COUNT = isMobile ? 80 : 220;
+    const STAR_COUNT = isMobile ? 60 : 140;
     const stars = Array.from({ length: STAR_COUNT }, () => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height,
@@ -69,7 +93,7 @@ const AnimatedBackground = () => {
     const FADE_FRAMES = 20;
 
     /* ── PARTICLES ── */
-    const ORBS = isMobile ? 10 : 25;
+    const ORBS = isMobile ? 8 : 20;
     const orbs = Array.from({ length: ORBS }, () => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height,
@@ -81,26 +105,19 @@ const AnimatedBackground = () => {
       trail: [],
     }));
 
-    /* Offscreen trail canvas */
-    const trail = document.createElement("canvas");
-    trail.width = canvas.width;
-    trail.height = canvas.height;
-    const tctx = trail.getContext("2d");
-
-    window.addEventListener("resize", () => {
-      trail.width = canvas.width;
-      trail.height = canvas.height;
-    });
-
     let auroraT = 0;
 
     /* ── Aurora: skip on mobile entirely (big perf win) ── */
-    const AURORA_BANDS = isMobile ? 0 : 3;
+    const AURORA_BANDS = isMobile ? 0 : 2;
 
     /* ── Connection distance: shorter on mobile = fewer line draws ── */
     const CONN = isMobile ? 80 : 115;
+    const CONN_SQ = CONN * CONN;
 
     const draw = () => {
+      animId = requestAnimationFrame(draw);
+      if (document.hidden) return;
+
       const W = canvas.width, H = canvas.height;
       auroraT += 0.0032;
 
@@ -117,7 +134,7 @@ const AnimatedBackground = () => {
         const yBase = H * (0.08 + band * 0.055);
         ctx.beginPath();
         ctx.moveTo(0, yBase);
-        for (let x = 0; x <= W; x += 12) {
+        for (let x = 0; x <= W; x += 24) {
           const y =
             yBase +
             Math.sin(x * 0.003 + auroraT + band) * H * 0.038 +
@@ -135,29 +152,25 @@ const AnimatedBackground = () => {
         ctx.fill();
       }
 
-      /* ── Stars ── */
-      stars.forEach((s) => {
+      /* ── Stars (uses pre-rendered sprite instead of per-star radialGradient) ── */
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
         s.twinkle += s.speed;
         const alpha = s.brightness * (0.5 + 0.5 * Math.sin(s.twinkle));
-        const gw = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * 3.5);
-        gw.addColorStop(0, `rgba(220,230,255,${alpha})`);
-        gw.addColorStop(1, "rgba(220,230,255,0)");
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r * 3.5, 0, Math.PI * 2);
-        ctx.fillStyle = gw;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r * 0.6, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255,255,255,${alpha})`;
-        ctx.fill();
-      });
+        const size = s.r * 7;
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(starSprite, s.x - size / 2, s.y - size / 2, size, size);
+      }
+      ctx.globalAlpha = 1;
 
       /* ── Orbital particles ── */
-      orbs.forEach((p, i) => {
+      for (let i = 0; i < orbs.length; i++) {
+        const p = orbs[i];
         p.phase += 0.013;
         const pullX = mx - p.x, pullY = my - p.y;
-        const dist = Math.sqrt(pullX * pullX + pullY * pullY);
-        if (dist < 220 && dist > 1) {
+        const distSq = pullX * pullX + pullY * pullY;
+        if (distSq < 48400 && distSq > 1) {
+          const dist = Math.sqrt(distSq);
           p.vx += (pullX / dist) * 0.013;
           p.vy += (pullY / dist) * 0.013;
         }
@@ -173,11 +186,13 @@ const AnimatedBackground = () => {
         if (p.y > H) p.y = 0;
 
         p.trail.push({ x: p.x, y: p.y });
-        if (p.trail.length > 16) p.trail.shift();
+        if (p.trail.length > 14) p.trail.shift();
         if (p.trail.length > 2) {
           tctx.beginPath();
           tctx.moveTo(p.trail[0].x, p.trail[0].y);
-          p.trail.forEach((pt) => tctx.lineTo(pt.x, pt.y));
+          for (let k = 1; k < p.trail.length; k++) {
+            tctx.lineTo(p.trail[k].x, p.trail[k].y);
+          }
           const spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
           tctx.strokeStyle = `hsla(${p.hue},100%,68%,${Math.min(spd * 0.12, 0.10)})`;
           tctx.lineWidth = 1.2;
@@ -187,8 +202,9 @@ const AnimatedBackground = () => {
         for (let j = i + 1; j < orbs.length; j++) {
           const q = orbs[j];
           const dx = p.x - q.x, dy = p.y - q.y;
-          const d = Math.sqrt(dx * dx + dy * dy);
-          if (d < CONN) {
+          const dSq = dx * dx + dy * dy;
+          if (dSq < CONN_SQ) {
+            const d = Math.sqrt(dSq);
             const a = (1 - d / CONN) * 0.15;
             ctx.strokeStyle = `hsla(${(p.hue + q.hue) / 2},90%,65%,${a})`;
             ctx.lineWidth = (1 - d / CONN) * 0.8;
@@ -199,19 +215,17 @@ const AnimatedBackground = () => {
           }
         }
 
-        const gw = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 5.5);
-        gw.addColorStop(0, `hsla(${p.hue},100%,92%,0.55)`);
-        gw.addColorStop(0.3, `hsla(${p.hue},100%,65%,0.18)`);
-        gw.addColorStop(1, `hsla(${p.hue},100%,50%,0)`);
+        ctx.globalAlpha = 0.45;
+        ctx.fillStyle = `hsl(${p.hue},100%,65%)`;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * 5.5, 0, Math.PI * 2);
-        ctx.fillStyle = gw;
+        ctx.arc(p.x, p.y, p.r * 2.6, 0, Math.PI * 2);
         ctx.fill();
+        ctx.globalAlpha = 1;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fillStyle = `hsl(${p.hue},100%,96%)`;
         ctx.fill();
-      });
+      }
 
       ctx.globalCompositeOperation = "screen";
       ctx.drawImage(trail, 0, 0);
@@ -287,21 +301,16 @@ const AnimatedBackground = () => {
             sp.life -= 0.035;
             if (sp.life <= 0) { s.sparkles.splice(k, 1); continue; }
             const sa = sp.life * a;
-            const sg = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, sp.r * 2.5);
-            sg.addColorStop(0, `rgba(255,255,255,${sa})`);
-            sg.addColorStop(1, "rgba(255,255,255,0)");
-            ctx.beginPath();
-            ctx.arc(sp.x, sp.y, sp.r * 2.5, 0, Math.PI * 2);
-            ctx.fillStyle = sg;
-            ctx.fill();
+            ctx.globalAlpha = sa;
+            const spSize = sp.r * 5;
+            ctx.drawImage(starSprite, sp.x - spSize / 2, sp.y - spSize / 2, spSize, spSize);
           }
+          ctx.globalAlpha = 1;
         }
       });
-
-      animId = requestAnimationFrame(draw);
     };
 
-    draw();
+    animId = requestAnimationFrame(draw);
 
     return () => {
       cancelAnimationFrame(animId);

@@ -30,7 +30,7 @@ Required:
 
 Optional (email via Resend):
 - `RESEND_API_KEY`
-- `FROM_EMAIL` (example: `Lumbini HR <hr@yourdomain.com>`)
+- `FROM_EMAIL` (default: `Lumbini Technologies <admin@lumbinitechnologies.com>`)
 
 If `RESEND_API_KEY` or `FROM_EMAIL` is missing, the function still works, but returns a signed URL and `emailSent: false`.
 

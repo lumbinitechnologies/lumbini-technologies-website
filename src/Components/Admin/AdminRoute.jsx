@@ -1,59 +1,37 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React from "react";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { supabase } from "../../services/supabase";
 
 const AdminRoute = ({ children }) => {
-  const navigate = useNavigate();
-  const { session, user, loading } = useAuth();
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [adminLoading, setAdminLoading] = useState(true);
+  const location = useLocation();
+  const { session, loading, isAdmin, adminLoading } = useAuth();
 
-  useEffect(() => {
-    const checkAdmin = async () => {
-      if (!session) {
-        navigate("/Login", { replace: true });
-        return;
-      }
-
-      try {
-        const { data, error } = await supabase
-          .from("admins")
-          .select("id")
-          .eq("email", user?.email)
-          .maybeSingle();
-
-        if (error) throw error;
-        
-        if (!data) {
-          navigate("/dashboard", { replace: true });
-          return;
-        }
-
-        setIsAdmin(true);
-      } catch (err) {
-        console.error("Admin check failed:", err);
-        navigate("/dashboard", { replace: true });
-      } finally {
-        setAdminLoading(false);
-      }
-    };
-
-    if (!loading) {
-      checkAdmin();
-    }
-  }, [session, user, loading, navigate]);
-
-  if (loading || adminLoading) {
+  if (loading || (session && adminLoading)) {
     return (
-      <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", color: "white" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          minHeight: "100vh",
+          color: "#facc15",
+          fontFamily: "'Share Tech Mono', monospace",
+          fontSize: 13,
+          letterSpacing: "0.08em",
+        }}
+      >
         Initializing dashboard...
       </div>
     );
   }
 
+  if (!session) {
+    const redirect = encodeURIComponent(`${location.pathname}${location.search || ""}`);
+    return <Navigate to={`/Login?redirect=${redirect}`} replace />;
+  }
+
   if (!isAdmin) {
-    return null;
+    return <Navigate to="/dashboard" replace />;
   }
 
   return children;

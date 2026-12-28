@@ -1,18 +1,44 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { Heart, Coffee, Award, Users } from "lucide-react";
-import { supabase } from "../../services/supabase";
+import { useAuth } from "../../context/AuthContext";
+import { formatEmploymentType, getActiveJobs } from "../../services/jobs";
 
 const Career = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [jobs, setJobs] = useState([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
+  const [selectedJob, setSelectedJob] = useState(null);
 
-  const handleApply = async () => {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
+  useEffect(() => {
+    let cancelled = false;
+    getActiveJobs().then(({ data }) => {
+      if (!cancelled) {
+        setJobs(data || []);
+        setJobsLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleApply = () => {
+    if (!user) {
       navigate("/Login?redirect=/internship-application");
     } else {
       navigate("/internship-application");
+    }
+  };
+
+  const handleApplyJob = (jobId) => {
+    const target = `/apply/${jobId}`;
+    if (!user) {
+      navigate(`/Login?redirect=${encodeURIComponent(target)}`);
+    } else {
+      navigate(target);
     }
   };
 
@@ -55,7 +81,7 @@ const Career = () => {
 
   const stats = [
     { number: "20+", label: "Team Members", color: "#facc15" },
-    { number: "1", label: "Active Internship", color: "#39ff14" },
+    { number: String(jobs.length + 1), label: "Open Roles", color: "#39ff14" },
     { number: "VJA", label: "Current Workspace", color: "#ffffff" },
     { number: "BLR", label: "Coming Soon", color: "#facc15" },
   ];
@@ -63,8 +89,6 @@ const Career = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
         /* ── Keyframes ── */
         @keyframes glitchBlink {
           0%, 93%, 100% { opacity:1; text-shadow: 0 0 12px #facc15; }
@@ -640,16 +664,93 @@ const Career = () => {
           </div>
         </section>
 
-        {/* ── Internship ── */}
+        {/* ── Open Job Positions ── */}
         <section className="jobs-section">
           <div className="section-container">
 
             <div className="section-header">
-              <p className="section-tag">// openings.exe — 1 active</p>
-              <h2 className="section-title">INTERNSHIP APPLICATION</h2>
+              <p className="section-tag">
+                // openings.exe — {jobsLoading ? "loading..." : `${jobs.length + 1} active`}
+              </p>
+              <h2 className="section-title">OPEN POSITIONS</h2>
             </div>
 
             <div className="jobs-grid">
+              {jobs.map((job) => (
+                <motion.div
+                  key={job.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                >
+                  <div className="job-card">
+                    <div className="job-card-top" style={{ flexWrap: "wrap", justifyContent: "space-between" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                        <span className="job-status-dot" />
+                        <span className="job-status-label">
+                          {formatEmploymentType(job.employment_type)}
+                          {job.department ? ` · ${job.department}` : ""}
+                        </span>
+                      </div>
+                      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                        {job.location && (
+                          <span style={{ fontSize: "0.66rem", fontFamily: "'Share Tech Mono', monospace", color: "rgba(255,255,255,0.6)", padding: "2px 8px", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 4 }}>
+                            {job.location}
+                          </span>
+                        )}
+                        {job.experience && (
+                          <span style={{ fontSize: "0.66rem", fontFamily: "'Share Tech Mono', monospace", color: "#facc15", padding: "2px 8px", border: "1px solid rgba(250,204,21,0.28)", borderRadius: 4 }}>
+                            {job.experience}
+                          </span>
+                        )}
+                        {job.salary_range && (
+                          <span style={{ fontSize: "0.66rem", fontFamily: "'Share Tech Mono', monospace", color: "#38bdf8", padding: "2px 8px", border: "1px solid rgba(56,189,248,0.28)", borderRadius: 4 }}>
+                            {job.salary_range}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <h3 className="job-title">{job.title}</h3>
+                    <p className="job-description">{job.description}</p>
+
+                    {job.apply_deadline && (
+                      <p style={{ fontSize: "0.68rem", fontFamily: "'Share Tech Mono', monospace", color: "rgba(250,204,21,0.7)", marginBottom: "1rem" }}>
+                        // Apply by: {new Date(job.apply_deadline + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+                      </p>
+                    )}
+
+                    <div className="job-divider" />
+
+                    <div className="modal-actions" style={{ flexWrap: "wrap" }}>
+                      <button onClick={() => handleApplyJob(job.id)} className="btn-primary">
+                        APPLY NOW
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedJob(job)}
+                        style={{
+                          padding: "0.65rem 1.5rem",
+                          background: "transparent",
+                          color: "#facc15",
+                          fontFamily: "'Orbitron', monospace",
+                          fontSize: "0.74rem",
+                          fontWeight: 700,
+                          letterSpacing: "1.5px",
+                          textTransform: "uppercase",
+                          border: "1px solid rgba(250,204,21,0.35)",
+                          borderRadius: "6px",
+                          cursor: "pointer",
+                        }}
+                      >
+                        VIEW DETAILS
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              ))}
+
+              {/* Student Internship Card (always available) */}
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -677,6 +778,138 @@ const Career = () => {
 
           </div>
         </section>
+
+        {/* ── Job Details Modal ── */}
+        {selectedJob && (
+          <div
+            onClick={() => setSelectedJob(null)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(0,0,0,0.82)",
+              backdropFilter: "blur(5px)",
+              zIndex: 1200,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: "18px",
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                background: "#0a0f16",
+                border: "1px solid rgba(250,204,21,0.3)",
+                borderRadius: "14px",
+                width: "min(680px, 100%)",
+                maxHeight: "88vh",
+                overflowY: "auto",
+                padding: "26px",
+                color: "#e2e8f0",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
+                <div>
+                  <div style={{ fontSize: "0.66rem", fontFamily: "'Share Tech Mono', monospace", color: "#39ff14", letterSpacing: "0.14em", marginBottom: 6 }}>
+                    {formatEmploymentType(selectedJob.employment_type)}
+                    {selectedJob.department ? ` · ${selectedJob.department}` : ""}
+                    {selectedJob.location ? ` · ${selectedJob.location}` : ""}
+                  </div>
+                  <h2 style={{ fontFamily: "'Orbitron', sans-serif", fontSize: "1.3rem", color: "#fff", margin: 0 }}>
+                    {selectedJob.title}
+                  </h2>
+                </div>
+                <button
+                  onClick={() => setSelectedJob(null)}
+                  style={{
+                    background: "rgba(255,255,255,0.06)",
+                    border: "1px solid rgba(255,255,255,0.12)",
+                    color: "#cbd5e1",
+                    width: 32,
+                    height: 32,
+                    borderRadius: 6,
+                    cursor: "pointer",
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              {(selectedJob.experience || selectedJob.salary_range || selectedJob.apply_deadline) && (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16, fontFamily: "'Share Tech Mono', monospace", fontSize: "0.72rem" }}>
+                  {selectedJob.experience && <span style={{ padding: "4px 10px", background: "rgba(250,204,21,0.08)", border: "1px solid rgba(250,204,21,0.25)", color: "#facc15", borderRadius: 6 }}>Exp: {selectedJob.experience}</span>}
+                  {selectedJob.salary_range && <span style={{ padding: "4px 10px", background: "rgba(56,189,248,0.08)", border: "1px solid rgba(56,189,248,0.25)", color: "#38bdf8", borderRadius: 6 }}>{selectedJob.salary_range}</span>}
+                  {selectedJob.apply_deadline && <span style={{ padding: "4px 10px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)", color: "#cbd5e1", borderRadius: 6 }}>Deadline: {selectedJob.apply_deadline}</span>}
+                </div>
+              )}
+
+              <div style={{ fontSize: "0.92rem", lineHeight: 1.7, color: "#cbd5e1", whiteSpace: "pre-wrap", marginBottom: 18 }}>
+                {selectedJob.description}
+              </div>
+
+              {selectedJob.responsibilities && (
+                <div style={{ marginBottom: 18 }}>
+                  <div style={{ fontFamily: "'Share Tech Mono', monospace", fontSize: "0.7rem", color: "#facc15", letterSpacing: "0.14em", marginBottom: 8 }}>
+                    // RESPONSIBILITIES
+                  </div>
+                  <ul style={{ paddingLeft: 18, color: "#cbd5e1", fontSize: "0.88rem", lineHeight: 1.7 }}>
+                    {selectedJob.responsibilities
+                      .split("\n")
+                      .map((l) => l.replace(/^[-•*]\s*/, "").trim())
+                      .filter(Boolean)
+                      .map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+
+              {selectedJob.requirements && (
+                <div style={{ marginBottom: 22 }}>
+                  <div style={{ fontFamily: "'Share Tech Mono', monospace", fontSize: "0.7rem", color: "#39ff14", letterSpacing: "0.14em", marginBottom: 8 }}>
+                    // REQUIREMENTS
+                  </div>
+                  <ul style={{ paddingLeft: 18, color: "#cbd5e1", fontSize: "0.88rem", lineHeight: 1.7 }}>
+                    {selectedJob.requirements
+                      .split("\n")
+                      .map((l) => l.replace(/^[-•*]\s*/, "").trim())
+                      .filter(Boolean)
+                      .map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+
+              <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                <button
+                  onClick={() => setSelectedJob(null)}
+                  style={{
+                    padding: "0.65rem 1.4rem",
+                    background: "rgba(255,255,255,0.04)",
+                    border: "1px solid rgba(255,255,255,0.12)",
+                    borderRadius: 6,
+                    color: "#cbd5e1",
+                    cursor: "pointer",
+                    fontFamily: "'Share Tech Mono', monospace",
+                  }}
+                >
+                  Close
+                </button>
+                <button
+                  className="btn-primary"
+                  onClick={() => {
+                    const id = selectedJob.id;
+                    setSelectedJob(null);
+                    handleApplyJob(id);
+                  }}
+                >
+                  APPLY NOW
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       </div>
     </>

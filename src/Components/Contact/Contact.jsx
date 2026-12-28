@@ -1,6 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import emailjs from '@emailjs/browser';
+import { supabase } from '../../services/supabase';
 
 const containerVariants = {
   hidden: { opacity: 0, y: 30 },
@@ -15,12 +15,9 @@ const childVariants = {
 };
 
 const Contact = () => {
-  const form = useRef();
   const [formData, setFormData] = useState({ name: '', email: '', message: '' });
   const [isLoading, setIsLoading] = useState(false);
   const [msg, setMsg] = useState({ text: '', type: '' });
-
-  React.useEffect(() => { emailjs.init('ff8fWszDkzCSx-XBq'); }, []);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -46,13 +43,21 @@ const Contact = () => {
     if (!validateForm()) return;
     setIsLoading(true);
     try {
-      const result = await emailjs.sendForm('service_alyb4ni', 'template_roai3bb', form.current, 'ff8fWszDkzCSx-XBq');
-      console.log('✅ Email sent:', result.text);
+      const { data, error } = await supabase.functions.invoke('send-contact-email', {
+        body: {
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          message: formData.message.trim(),
+        },
+      });
+      if (error || !data?.ok) {
+        throw new Error(error?.message || data?.error || 'Could not send message.');
+      }
       showMsg("Message sent successfully! We'll get back to you soon.", 'success');
       setFormData({ name: '', email: '', message: '' });
     } catch (error) {
       console.error('❌ Email failed:', error);
-      showMsg('Failed to send message. Please try again or contact us directly.', 'error');
+      showMsg('Failed to send message. Please try again or email admin@lumbinitechnologies.com directly.', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -61,8 +66,6 @@ const Contact = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
         @keyframes glitchBlink {
           0%, 94%, 100% { opacity: 1; text-shadow: 0 0 10px #facc15, 0 0 40px rgba(250,204,21,0.2); }
           95%            { opacity: 0.2; text-shadow: 5px 0 #facc15; }
@@ -277,7 +280,6 @@ const Contact = () => {
 
           {/* Form */}
           <motion.form
-            ref={form}
             className="contact-form"
             variants={childVariants}
             onSubmit={handleSubmit}
@@ -303,8 +305,6 @@ const Contact = () => {
               onChange={handleInputChange}
               required
             />
-            <input type="hidden" name="to_email" value="admin@lumbinitechnologies.com" />
-
             <button type="submit" className="contact-btn" disabled={isLoading}>
               {isLoading ? 'TRANSMITTING...' : 'SEND MESSAGE'}
             </button>

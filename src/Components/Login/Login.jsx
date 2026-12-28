@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { supabase } from "../../services/supabase";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -80,7 +80,8 @@ const Toast = ({ message, type, onClose }) => {
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { session, loading: authLoading } = useAuth();
+  const { session, loading: authLoading, isAdmin, adminLoading, checkIsAdmin } = useAuth();
+  const loginInProgressRef = useRef(false);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -91,10 +92,6 @@ const Login = () => {
   const [resendSuccess, setResendSuccess] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
 
-  useEffect(() => {
-    if (session && !authLoading) navigate("/dashboard", { replace: true });
-  }, [session, authLoading, navigate]);
-
   const params = new URLSearchParams(location.search);
   const redirectParam = params.get("redirect");
   let redirectTo = "/dashboard";
@@ -102,6 +99,21 @@ const Login = () => {
     try { redirectTo = decodeURIComponent(redirectParam); }
     catch { redirectTo = redirectParam; }
   }
+  const safeRedirectTo = redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+    ? redirectTo
+    : "/dashboard";
+
+  useEffect(() => {
+    if (loginInProgressRef.current) return;
+    if (session && !authLoading && !adminLoading) {
+      if (isAdmin) {
+        const target = safeRedirectTo.startsWith("/admin") ? safeRedirectTo : "/admin-dashboard";
+        navigate(target, { replace: true });
+      } else {
+        navigate(safeRedirectTo, { replace: true });
+      }
+    }
+  }, [session, authLoading, adminLoading, isAdmin, safeRedirectTo, navigate]);
 
   const showToast = (message, type = "error") => {
     setToast({ message, type });
@@ -118,30 +130,39 @@ const Login = () => {
 
     if (!email || !password) { showToast("Please enter your email and password.", "error"); return; }
     setIsUnverified(false); setResendSuccess(false); setLoading(true);
+    loginInProgressRef.current = true;
 
-    const { data, error: signInError } = await supabase.auth.signInWithPassword({
-      email: email.trim().toLowerCase(), password,
-    });
+    try {
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(), password,
+      });
 
-    if (signInError) {
-      const msg = signInError.message?.toLowerCase() ?? "";
-      if (msg.includes("email not confirmed") || msg.includes("not confirmed")) {
-        setIsUnverified(true);
-        showToast("Your email hasn't been verified yet. Check your inbox and confirm before logging in.", "error");
-      } else if (msg.includes("invalid login credentials") || msg.includes("invalid credentials")) {
-        showToast("Incorrect email or password. Please try again.", "error");
-      } else if (msg.includes("timeout") || signInError.status === 504) {
-        showToast("Server timed out. Please try again in a moment.", "error");
-      } else {
-        showToast(signInError.message, "error");
+      if (signInError) {
+        const msg = signInError.message?.toLowerCase() ?? "";
+        if (msg.includes("email not confirmed") || msg.includes("not confirmed")) {
+          setIsUnverified(true);
+          showToast("Your email hasn't been verified yet. Check your inbox and confirm before logging in.", "error");
+        } else if (msg.includes("invalid login credentials") || msg.includes("invalid credentials")) {
+          showToast("Incorrect email or password. Please try again.", "error");
+        } else if (msg.includes("timeout") || signInError.status === 504) {
+          showToast("Server timed out. Please try again in a moment.", "error");
+        } else {
+          showToast(signInError.message, "error");
+        }
+        return;
       }
-      setLoading(false); return;
-    }
 
-    const { data: adminData } = await supabase.from("admins").select("id").eq("email", data.user.email).maybeSingle();
-    if (adminData) { navigate("/admin-dashboard", { replace: true }); }
-    else { navigate(redirectTo, { replace: true }); }
-    setLoading(false);
+      const userIsAdmin = await checkIsAdmin(data.user.email);
+      if (userIsAdmin) {
+        const target = safeRedirectTo.startsWith("/admin") ? safeRedirectTo : "/admin-dashboard";
+        navigate(target, { replace: true });
+      } else {
+        navigate(safeRedirectTo, { replace: true });
+      }
+    } finally {
+      loginInProgressRef.current = false;
+      setLoading(false);
+    }
   };
 
   const handleResendVerification = async () => {
@@ -172,8 +193,6 @@ const Login = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
         @keyframes glitchBlink {
           0%, 94%, 100% { opacity: 1; text-shadow: 0 0 10px #facc15, 0 0 40px rgba(250,204,21,0.2); }
           95%            { opacity: 0.2; text-shadow: 5px 0 #facc15; }

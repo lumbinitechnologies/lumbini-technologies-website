@@ -15,8 +15,6 @@ import anniversary2 from '../../assets/oneyearanniversary2.jpeg';
 import anniversary3 from '../../assets/oneyearanniversary3.jpeg';
 
 const CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
   @keyframes terminalCursor {
     0%,100% { opacity:1; } 50% { opacity:0; }
   }

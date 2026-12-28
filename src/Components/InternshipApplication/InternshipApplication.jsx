@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../services/supabase";
+import { notifyAdminOfApplication } from "../../services/jobs";
 
 const GHOST_MESSAGES = [
   "// scanning applicant profile...",
@@ -19,8 +20,6 @@ const GHOST_MESSAGES = [
 ];
 
 const CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   @keyframes terminalCursor { 0%,100%{opacity:1} 50%{opacity:0} }
@@ -612,14 +611,23 @@ const InternshipApplication = () => {
       if (uploadError) throw uploadError;
 
       const { data: urlData } = supabase.storage.from("resumes").getPublicUrl(fileName);
-      const { error } = await supabase.from("applications").insert([{
+      const applicationPayload = {
         name: formData.name, email: user.email, phone: formData.phone,
         university: formData.university, degree: formData.degree,
         year: formData.year, skills: formData.skills,
         motivation: formData.motivation, resume_url: urlData.publicUrl,
-        status: "pending", application_type: "internship", user_id: user.id,
-      }]);
+        status: "pending", application_type: "internship",
+        job_title: "Student Internship", user_id: user.id,
+      };
+      const { data: inserted, error } = await supabase
+        .from("applications")
+        .insert([applicationPayload])
+        .select()
+        .single();
       if (error) throw error;
+
+      // Notify admin email(s) without blocking submission confirmation
+      await notifyAdminOfApplication(inserted || applicationPayload);
 
       setRefCode(`APP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2,6).toUpperCase()}`);
       setSubmitted(true);

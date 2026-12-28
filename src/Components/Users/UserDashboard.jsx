@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../services/supabase";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
@@ -42,36 +42,33 @@ const UserDashboard = () => {
 
   useAuthGuard("/Login");
 
-  useEffect(() => {
-    if (!user) return;
-    setAppsLoading(true);
-    fetchApplications();
-    fetchDocuments();
-  }, [user]);
+  const userId = user?.id || null;
+  const userEmail = user?.email || null;
 
-  const fetchApplications = async () => {
+  const fetchApplications = useCallback(async (email) => {
+    if (!email) return;
     setAppsError(null);
     try {
       const { data, error } = await supabase
         .from("applications").select("*")
-        .eq("email", user.email).order("created_at", { ascending: false });
+        .eq("email", email).order("created_at", { ascending: false });
       if (error) { setApplications([]); setActiveApp(null); setAppsError(error.message); }
-      else { setApplications(data || []); if (data?.length > 0) setActiveApp(data[0]); }
+      else { setApplications(data || []); setActiveApp(data?.length > 0 ? data[0] : null); }
     } catch (e) { setApplications([]); setActiveApp(null); setAppsError(e.message); }
     finally { setAppsLoading(false); }
-  };
+  }, []);
 
-  const fetchDocuments = async () => {
-    if (!user) return;
+  const fetchDocuments = useCallback(async (uid) => {
+    if (!uid) return;
     setDocsLoading(true);
     try {
       const { data: intern, error: internError } = await supabase
         .from("interns")
         .select("id, intern_id")
-        .eq("user_id", user.id)
+        .eq("user_id", uid)
         .maybeSingle();
 
-      if (internError || !intern) { setDocuments([]); return; }
+      if (internError || !intern) { setDocuments([]); setInternData(null); return; }
 
       setInternData(intern);
 
@@ -84,7 +81,13 @@ const UserDashboard = () => {
       setDocuments(error ? [] : data || []);
     } catch { setDocuments([]); }
     finally { setDocsLoading(false); }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!userId || !userEmail) return;
+    setAppsLoading(true);
+    Promise.all([fetchApplications(userEmail), fetchDocuments(userId)]);
+  }, [userId, userEmail, fetchApplications, fetchDocuments]);
 
   const handleLogout = async () => { await supabase.auth.signOut(); navigate("/"); };
 
@@ -106,8 +109,6 @@ const UserDashboard = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
         @keyframes terminalCursor {
@@ -744,7 +745,10 @@ const UserDashboard = () => {
                           >
                             <div className="ud-app-card-top">
                               <div>
-                                <div className="ud-app-card-university">{app.university || "—"}</div>
+                                <div className="ud-app-card-university">
+                                  {app.application_type === "job" ? "JOB" : "INTERNSHIP"}
+                                  {app.job_title ? ` · ${app.job_title}` : app.university ? ` · ${app.university}` : ""}
+                                </div>
                                 <div className="ud-app-card-name">{app.name || "—"}</div>
                               </div>
                               <span className="ud-status-badge" style={{ "--sc": s.color, "--sc-bg": s.bg, "--sc-border": s.border }}>

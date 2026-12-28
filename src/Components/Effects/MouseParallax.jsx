@@ -54,43 +54,54 @@ const MouseParallax = () => {
     };
 
     const draw = () => {
+      rafRef.current = requestAnimationFrame(draw);
+      if (document.hidden) return;
+
       ctx.clearRect(0, 0, width, height);
 
       const { x: mx, y: my } = mouseRef.current;
 
-      // Draw connections softly around cursor
+      // Draw dots (avoid Math.hypot in hot loop when unnecessary)
+      const nearCursor = [];
       for (let i = 0; i < dots.length; i++) {
         const d = dots[i];
-        // Parallax pull towards mouse
         const dx = (mx - d.x) * 0.002 * d.depth;
         const dy = (my - d.y) * 0.002 * d.depth;
         d.vx += dx; d.vy += dy;
         d.vx *= 0.98; d.vy *= 0.98;
         d.x += d.vx; d.y += d.vy;
 
-        // Wrap around edges
         if (d.x < -10) d.x = width + 10; if (d.x > width + 10) d.x = -10;
         if (d.y < -10) d.y = height + 10; if (d.y > height + 10) d.y = -10;
 
-        // Dot
-        ctx.beginPath();
-        const dist = Math.hypot(mx - d.x, my - d.y);
-        const alpha = Math.max(0, 0.45 - dist / 900);
-        ctx.fillStyle = `rgba(250, 204, 21, ${alpha})`; // amber glow
-        ctx.arc(d.x, d.y, d.r * (1 + d.depth * 0.2), 0, Math.PI * 2);
-        ctx.fill();
+        const ddx = mx - d.x;
+        const ddy = my - d.y;
+        const distSq = ddx * ddx + ddy * ddy;
+        const alpha = distSq < 810000 ? Math.max(0, 0.45 - Math.sqrt(distSq) / 900) : 0;
+        if (alpha > 0.01) {
+          ctx.beginPath();
+          ctx.fillStyle = `rgba(250, 204, 21, ${alpha})`;
+          ctx.arc(d.x, d.y, d.r * (1 + d.depth * 0.2), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (distSq < 48400) nearCursor.push(d); // within 220px of cursor
       }
 
-      // Lines between close dots near cursor
-      for (let i = 0; i < dots.length; i++) {
-        for (let j = i + 1; j < dots.length; j++) {
-          const a = dots[i], b = dots[j];
-          const dmx = (a.x + b.x) / 2 - mx;
-          const dmy = (a.y + b.y) / 2 - my;
-          const centerDist = Math.hypot(dmx, dmy);
-          if (centerDist < 180) {
-            const dd = Math.hypot(a.x - b.x, a.y - b.y);
-            if (dd < 90) {
+      // Lines only between dots already near the cursor (cuts O(N^2) dramatically)
+      for (let i = 0; i < nearCursor.length; i++) {
+        const a = nearCursor[i];
+        for (let j = i + 1; j < nearCursor.length; j++) {
+          const b = nearCursor[j];
+          const lx = a.x - b.x;
+          const ly = a.y - b.y;
+          const ddSq = lx * lx + ly * ly;
+          if (ddSq < 8100) { // < 90px
+            const dmx = (a.x + b.x) / 2 - mx;
+            const dmy = (a.y + b.y) / 2 - my;
+            const centerDistSq = dmx * dmx + dmy * dmy;
+            if (centerDistSq < 32400) { // < 180px
+              const dd = Math.sqrt(ddSq);
+              const centerDist = Math.sqrt(centerDistSq);
               const lineAlpha = Math.max(0, 0.3 - dd / 300) * Math.max(0, 1 - centerDist / 180);
               ctx.strokeStyle = `rgba(250, 204, 21, ${lineAlpha})`;
               ctx.lineWidth = 1;
@@ -102,8 +113,6 @@ const MouseParallax = () => {
           }
         }
       }
-
-      rafRef.current = requestAnimationFrame(draw);
     };
 
     window.addEventListener('mousemove', handleMove, { passive: true });

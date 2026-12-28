@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil:opsz,wght@10..72,100..900&family=Orbitron:wght@400..900&family=Poppins:wght@400;500;700&family=Share+Tech+Mono&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap");
+/* Fonts loaded once via index.html <link> for faster non-blocking rendering */
 
 * {
   margin: 0;
@@ -168,7 +168,7 @@ body {
     url("assets/ltw.jpg") no-repeat center center fixed;
   background-size: cover;
   min-height: 100vh;
-  color: rgb(4, 4, 4);
+  color: #e2e8f0;
   overflow-x: hidden;
 }
 

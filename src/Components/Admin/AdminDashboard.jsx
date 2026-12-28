@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../../services/supabase";
-import { jsPDF } from "jspdf";
 import signature from "../../assets/yeshraj_signature.png";
 
 // ── Date helpers ───────────────────────────────────────────────────────────
@@ -26,7 +25,8 @@ const monthsBetween = (startIso, endIso) => {
 
 // ── Certificate PDF ───────────────────────────────────────────────────────────
 // dates = { issueDate, startDate, endDate }  (all ISO yyyy-mm-dd, pre-formatted before building)
-const buildCertificatePDF = (app, dates, certificateId) => {
+const buildCertificatePDF = async (app, dates, certificateId) => {
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W       = 210;
   const H       = 297;
@@ -266,7 +266,8 @@ const buildCertificatePDF = (app, dates, certificateId) => {
 
 // ── Offer Letter PDF ──────────────────────────────────────────────────────────
 // dates = { issueDate, startDate, duration }  (issueDate/startDate are ISO yyyy-mm-dd, duration is free text e.g. "2 Months")
-const buildOfferLetterPDF = (app, dates) => {
+const buildOfferLetterPDF = async (app, dates) => {
+  const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = 210;
   const H = 297;
@@ -660,11 +661,14 @@ const DocumentDateModal = ({ type, applicantName, onCancel, onConfirm }) => {
 // ── Component ─────────────────────────────────────────────────────────────────
 const AdminDashboard = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const jobIdFilter = searchParams.get("jobId") || "";
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all"); // all | job | internship
   const [selected, setSelected] = useState(null);
   const [updating, setUpdating] = useState(null);
   const [sending, setSending] = useState(null);
@@ -683,20 +687,25 @@ const AdminDashboard = () => {
 
   const fetchVisitorStats = async () => {
     try {
-      const { count: total } = await supabase
-        .from("visitors")
-        .select("*", { count: "exact", head: true });
-      setTotalVisitors(total || 0);
-
-      const { data: ipData } = await supabase.from("visitors").select("ip_address");
-      if (ipData) setUniqueVisitors(new Set(ipData.map((v) => v.ip_address)).size);
-
       const today = new Date().toISOString().split("T")[0];
-      const { count: todayCount } = await supabase
-        .from("visitors")
-        .select("*", { count: "exact", head: true })
-        .gte("visited_at", today);
-      setTodayVisitors(todayCount || 0);
+      const [totalRes, ipRes, todayRes] = await Promise.all([
+        supabase.from("visitors").select("*", { count: "exact", head: true }),
+        supabase
+          .from("visitors")
+          .select("ip_address")
+          .order("visited_at", { ascending: false })
+          .limit(5000),
+        supabase
+          .from("visitors")
+          .select("*", { count: "exact", head: true })
+          .gte("visited_at", today),
+      ]);
+
+      setTotalVisitors(totalRes.count || 0);
+      if (ipRes.data) {
+        setUniqueVisitors(new Set(ipRes.data.map((v) => v.ip_address)).size);
+      }
+      setTodayVisitors(todayRes.count || 0);
     } catch (e) {
       console.warn("Visitor stats error:", e.message);
     }
@@ -786,8 +795,8 @@ const AdminDashboard = () => {
       }
 
       const doc = type === "offer"
-        ? buildOfferLetterPDF(selected, dates)
-        : buildCertificatePDF(selected, dates, certificate.certificate_id);
+        ? await buildOfferLetterPDF(selected, dates)
+        : await buildCertificatePDF(selected, dates, certificate.certificate_id);
       const labelMap = { offer: "Offer_Letter", certificate: "Certificate" };
       const downloadName = `${selected.name?.replace(/\s+/g, "_")}_${labelMap[type]}.pdf`;
       doc.save(`${Date.now()}_${downloadName}`);
@@ -815,11 +824,18 @@ const AdminDashboard = () => {
   };
 
   const filtered = applications.filter((a) => {
+    const q = search.toLowerCase();
     const matchSearch =
-      a.name?.toLowerCase().includes(search.toLowerCase()) ||
-      a.email?.toLowerCase().includes(search.toLowerCase()) ||
-      a.university?.toLowerCase().includes(search.toLowerCase());
-    return matchSearch && (filter === "all" || a.status === filter);
+      a.name?.toLowerCase().includes(q) ||
+      a.email?.toLowerCase().includes(q) ||
+      a.university?.toLowerCase().includes(q) ||
+      a.job_title?.toLowerCase().includes(q);
+    const matchStatus = filter === "all" || a.status === filter;
+    const matchType =
+      typeFilter === "all" ||
+      (a.application_type || "internship") === typeFilter;
+    const matchJob = !jobIdFilter || a.job_id === jobIdFilter;
+    return matchSearch && matchStatus && matchType && matchJob;
   });
 
   const counts = {
@@ -836,7 +852,6 @@ const AdminDashboard = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap');
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
         .adm {
@@ -1050,12 +1065,12 @@ const AdminDashboard = () => {
         /* ── Drawer ── */
         .adm-drawer-overlay {
           position: fixed; inset: 0; background: rgba(0,0,0,.75);
-          z-index: 100; backdrop-filter: blur(4px);
+          z-index: 1100; backdrop-filter: blur(4px);
         }
         .adm-drawer {
           position: fixed; top: 0; right: 0; width: 420px; height: 100vh;
           background: #060a0f; border-left: 1px solid rgba(250,204,21,0.1);
-          z-index: 101; overflow-y: auto; padding: 28px 28px 48px;
+          z-index: 1101; overflow-y: auto; padding: 28px 28px 48px;
           animation: slideIn .25s ease;
         }
         @keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
@@ -1115,14 +1130,14 @@ const AdminDashboard = () => {
           position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
           background: #facc15; color: #000; font-family: 'JetBrains Mono', monospace;
           font-size: 13px; font-weight: 700; padding: 10px 22px;
-          border-radius: 999px; z-index: 200; animation: toastIn .3s ease; white-space: nowrap;
+          border-radius: 999px; z-index: 1300; animation: toastIn .3s ease; white-space: nowrap;
         }
         @keyframes toastIn { from{opacity:0;transform:translateX(-50%) translateY(12px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
 
         /* ── Date Modal ── */
         .adm-modal-overlay {
           position: fixed; inset: 0; background: rgba(0,0,0,.8);
-          z-index: 300; display: flex; align-items: center; justify-content: center;
+          z-index: 1200; display: flex; align-items: center; justify-content: center;
           backdrop-filter: blur(4px); padding: 20px;
         }
         .adm-modal {
@@ -1223,6 +1238,18 @@ const AdminDashboard = () => {
   <span style={{fontSize:"1rem"}}>⏱️</span>
   Timesheets
 </button>
+<button
+  className="adm-analytics-btn"
+  onClick={() => navigate("/admin/jobs")}
+  style={{
+    background: "rgba(56,189,248,.07)",
+    borderColor: "rgba(56,189,248,.28)",
+    color: "#38bdf8",
+  }}
+>
+  <span style={{fontSize:"1rem"}}>💼</span>
+  Jobs
+</button>
             <button
               className="adm-refresh-btn"
               onClick={() => { fetchApplications(); fetchVisitorStats(); }}
@@ -1287,13 +1314,48 @@ const AdminDashboard = () => {
             ))}
           </div>
 
-          <div className="adm-controls">
+          <div className="adm-controls" style={{ flexWrap: "wrap" }}>
             <input
               className="adm-search"
-              placeholder="Search by name, email, university..."
+              placeholder="Search by name, email, role, university..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+            <div style={{ display: "flex", gap: 6 }}>
+              {[
+                { key: "all", label: "All Types" },
+                { key: "job", label: "Jobs" },
+                { key: "internship", label: "Internships" },
+              ].map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setTypeFilter(t.key)}
+                  className="adm-refresh-btn"
+                  style={
+                    typeFilter === t.key
+                      ? { color: "#facc15", borderColor: "rgba(250,204,21,0.45)", background: "rgba(250,204,21,0.08)" }
+                      : undefined
+                  }
+                >
+                  {t.label}
+                </button>
+              ))}
+              {jobIdFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = new URLSearchParams(searchParams);
+                    next.delete("jobId");
+                    setSearchParams(next);
+                  }}
+                  className="adm-refresh-btn"
+                  style={{ color: "#38bdf8", borderColor: "rgba(56,189,248,0.4)" }}
+                >
+                  ✕ Clear Job Filter
+                </button>
+              )}
+            </div>
             <span className="adm-count">
               {filtered.length} result{filtered.length !== 1 ? "s" : ""}
             </span>
@@ -1314,8 +1376,8 @@ const AdminDashboard = () => {
                 <thead>
                   <tr>
                     <th>Applicant</th>
-                    <th>University</th>
-                    <th>Year</th>
+                    <th>Role / Type</th>
+                    <th>Year / Exp</th>
                     <th>Applied</th>
                     <th>Status</th>
                     <th>Actions</th>
@@ -1324,6 +1386,7 @@ const AdminDashboard = () => {
                 <tbody>
                   {filtered.map((app) => {
                     const s = STATUS_CONFIG[app.status] || STATUS_CONFIG.pending;
+                    const isJob = app.application_type === "job";
                     return (
                       <tr
                         key={app.id}
@@ -1334,8 +1397,23 @@ const AdminDashboard = () => {
                           <div className="adm-name">{app.name || "—"}</div>
                           <div className="adm-email">{app.email}</div>
                         </td>
-                        <td>{app.university || "—"}</td>
-                        <td>{app.year || "—"}</td>
+                        <td>
+                          <div style={{ color: "#e2e8f0", fontSize: 13 }}>
+                            {app.job_title || app.university || "—"}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 10,
+                              fontFamily: "'JetBrains Mono', monospace",
+                              color: isJob ? "#38bdf8" : "#facc15",
+                              textTransform: "uppercase",
+                              marginTop: 2,
+                            }}
+                          >
+                            {isJob ? "JOB" : "INTERNSHIP"}
+                          </div>
+                        </td>
+                        <td>{app.experience || app.year || "—"}</td>
                         <td>{fmt(app.created_at)}</td>
                         <td>
                           <span
@@ -1401,6 +1479,24 @@ const AdminDashboard = () => {
               <div className="adm-drawer-section">
                 <div className="adm-drawer-section-title">Personal</div>
                 <div className="adm-drawer-row">
+                  <span className="adm-drawer-key">Role</span>
+                  <span className="adm-drawer-val">
+                    {selected.job_title || (selected.application_type === "job" ? "Job Opening" : "Student Internship")}
+                  </span>
+                </div>
+                <div className="adm-drawer-row">
+                  <span className="adm-drawer-key">Type</span>
+                  <span className="adm-drawer-val" style={{ textTransform: "uppercase", color: selected.application_type === "job" ? "#38bdf8" : "#facc15" }}>
+                    {selected.application_type || "internship"}
+                  </span>
+                </div>
+                {selected.experience && (
+                  <div className="adm-drawer-row">
+                    <span className="adm-drawer-key">Experience</span>
+                    <span className="adm-drawer-val">{selected.experience}</span>
+                  </div>
+                )}
+                <div className="adm-drawer-row">
                   <span className="adm-drawer-key">Phone</span>
                   <span className="adm-drawer-val">{selected.phone || "—"}</span>
                 </div>
@@ -1408,6 +1504,20 @@ const AdminDashboard = () => {
                   <span className="adm-drawer-key">Applied</span>
                   <span className="adm-drawer-val">{fmt(selected.created_at)}</span>
                 </div>
+                {selected.portfolio_url && (
+                  <div className="adm-drawer-row">
+                    <span className="adm-drawer-key">Portfolio</span>
+                    <a
+                      href={selected.portfolio_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="adm-drawer-val"
+                      style={{ color: "#38bdf8", textDecoration: "underline" }}
+                    >
+                      ↗ Open Link
+                    </a>
+                  </div>
+                )}
               </div>
 
               <div className="adm-drawer-section">

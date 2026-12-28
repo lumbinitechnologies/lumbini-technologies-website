@@ -30,6 +30,8 @@ export default function TimesheetManagement() {
   const [leaves, setLeaves] = useState([]);
   const [projects, setProjects] = useState([]);
   const [internsList, setInternsList] = useState([]);
+  const [pendingTsCount, setPendingTsCount] = useState(0);
+  const [pendingLvCount, setPendingLvCount] = useState(0);
 
   // Filters
   const [tsStatusFilter, setTsStatusFilter] = useState("SUBMITTED");
@@ -46,32 +48,97 @@ export default function TimesheetManagement() {
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignForm, setAssignForm] = useState({ projectId: "", internId: "", roleInProject: "Contributor" });
 
-  const showToast = (msg, type = "success") => {
+  const showToast = useCallback((msg, type = "success") => {
     setToast({ msg, type });
     setTimeout(() => setToast({ msg: "", type: "" }), 4000);
-  };
+  }, []);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    const [tsRes, attRes, lvRes, prRes, internRes] = await Promise.all([
-      getTimesheets({ status: tsStatusFilter }),
-      getAllAttendance({ date: attDateFilter }),
-      getLeaves({ status: leaveStatusFilter }),
+  const loadCounts = useCallback(async () => {
+    try {
+      const [tsCntRes, lvCntRes] = await Promise.all([
+        supabase
+          .from("timesheets")
+          .select("*", { count: "exact", head: true })
+          .eq("is_deleted", false)
+          .eq("status", "SUBMITTED"),
+        supabase
+          .from("leave_applications")
+          .select("*", { count: "exact", head: true })
+          .eq("is_deleted", false)
+          .eq("status", "PENDING"),
+      ]);
+      if (tsCntRes.count != null) setPendingTsCount(tsCntRes.count);
+      if (lvCntRes.count != null) setPendingLvCount(lvCntRes.count);
+    } catch (err) {
+      console.error("[TimesheetManagement] Count error:", err);
+    }
+  }, []);
+
+  const loadTimesheets = useCallback(async () => {
+    const tsRes = await getTimesheets({ status: tsStatusFilter });
+    if (tsRes.data) setTimesheets(tsRes.data);
+  }, [tsStatusFilter]);
+
+  const loadAttendance = useCallback(async () => {
+    const attRes = await getAllAttendance({ date: attDateFilter });
+    if (attRes.data) setAttendance(attRes.data);
+  }, [attDateFilter]);
+
+  const loadLeaves = useCallback(async () => {
+    const lvRes = await getLeaves({ status: leaveStatusFilter });
+    if (lvRes.data) setLeaves(lvRes.data);
+  }, [leaveStatusFilter]);
+
+  const loadProjectsAndInterns = useCallback(async () => {
+    const [prRes, internRes] = await Promise.all([
       getProjects(),
       supabase.from("interns").select("id, intern_id, name, email"),
     ]);
-
-    if (tsRes.data) setTimesheets(tsRes.data);
-    if (attRes.data) setAttendance(attRes.data);
-    if (lvRes.data) setLeaves(lvRes.data);
     if (prRes.data) setProjects(prRes.data);
     if (internRes.data) setInternsList(internRes.data);
-    setLoading(false);
-  }, [tsStatusFilter, leaveStatusFilter, attDateFilter]);
+  }, []);
 
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      await Promise.all([
+        loadTimesheets(),
+        loadAttendance(),
+        loadLeaves(),
+        loadProjectsAndInterns(),
+        loadCounts(),
+      ]);
+    } catch (err) {
+      console.error("[TimesheetManagement] Load error:", err);
+      showToast(err.message || "Failed to load data.", "error");
+    } finally {
+      setLoading(false);
+    }
+  }, [loadTimesheets, loadAttendance, loadLeaves, loadProjectsAndInterns, loadCounts, showToast]);
+
+  // Initial load once on mount
+  const initializedRef = React.useRef(false);
   useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
     loadAll();
   }, [loadAll]);
+
+  // Reload only the affected list when a single filter changes
+  useEffect(() => {
+    if (!initializedRef.current) return;
+    loadTimesheets();
+  }, [loadTimesheets]);
+
+  useEffect(() => {
+    if (!initializedRef.current) return;
+    loadAttendance();
+  }, [loadAttendance]);
+
+  useEffect(() => {
+    if (!initializedRef.current) return;
+    loadLeaves();
+  }, [loadLeaves]);
 
   // Action Handlers
   const handleActionConfirm = async () => {
@@ -99,7 +166,11 @@ export default function TimesheetManagement() {
     setActionLoading(false);
     setRemarksModal(null);
     setRemarks("");
-    loadAll();
+    if (remarksModal.type === "timesheet") {
+      await Promise.all([loadTimesheets(), loadCounts()]);
+    } else {
+      await Promise.all([loadLeaves(), loadCounts()]);
+    }
   };
 
   const handleCreateProject = async (e) => {
@@ -137,9 +208,6 @@ export default function TimesheetManagement() {
   const fmtTime = (iso) =>
     iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "—";
 
-  const pendingTsCount = timesheets.filter((t) => t.status === "SUBMITTED").length;
-  const pendingLvCount = leaves.filter((l) => l.status === "PENDING").length;
-
   return (
     <div className="tm-root">
       <style>{`
@@ -148,6 +216,7 @@ export default function TimesheetManagement() {
           background: #040404;
           color: #e2e8f0;
           font-family: 'Share Tech Mono', monospace;
+          padding-top: 70px;
           padding-bottom: 5rem;
         }
 

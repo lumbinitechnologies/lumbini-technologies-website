@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../services/supabase";
 import { useNavigate } from "react-router-dom";
 import useAuthGuard from "../hooks/useAuthGuard";
@@ -24,29 +24,37 @@ const MyApplications = () => {
   const navigate = useNavigate();
 
   const { user, loading: authLoading } = useAuthGuard();
+  const userEmail = user?.email || null;
+
+  const fetchApplications = useCallback(async (email) => {
+    if (!email) return;
+    setAppsError(null);
+    try {
+      const { data, error } = await supabase
+        .from("applications")
+        .select("*")
+        .eq("email", email)
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        setApplications([]);
+        setAppsError(error.message || "Failed to load applications.");
+      } else {
+        setApplications(data || []);
+      }
+    } catch (e) {
+      setApplications([]);
+      setAppsError(e.message || "Failed to load applications.");
+    } finally {
+      setAppsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!userEmail) return;
     setAppsLoading(true);
-    fetchApplications();
-  }, [user]);
-
-  const fetchApplications = async () => {
-    setAppsError(null);
-    const { data, error } = await supabase
-      .from("applications")
-      .select("*")
-      .eq("email", user.email)
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      setApplications([]);
-      setAppsError(error.message || "Failed to load applications.");
-    } else {
-      setApplications(data || []);
-    }
-    setAppsLoading(false);
-  };
+    fetchApplications(userEmail);
+  }, [userEmail, fetchApplications]);
 
   const fmt = (d) =>
     d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -56,8 +64,6 @@ const MyApplications = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
         @keyframes terminalCursor {
           0%, 100% { opacity: 1; }
           50%       { opacity: 0; }
@@ -373,7 +379,10 @@ const MyApplications = () => {
                   }}
                 >
                   <div className="myapp-card-left">
-                    <div className="myapp-card-university">{app.university || "—"}</div>
+                    <div className="myapp-card-university">
+                      {app.application_type === "job" ? "JOB" : "INTERNSHIP"}
+                      {app.job_title ? ` · ${app.job_title}` : app.university ? ` · ${app.university}` : ""}
+                    </div>
                     <div className="myapp-card-name">{app.name || "—"}</div>
                     {app.skills && (
                       <div className="myapp-card-skills">// {app.skills}</div>

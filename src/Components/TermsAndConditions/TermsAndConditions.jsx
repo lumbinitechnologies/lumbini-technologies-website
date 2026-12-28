@@ -22,8 +22,6 @@ const HASH = Array.from({ length: 40 }, () =>
 ).join("");
 
 const CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   @keyframes terminalCursor {

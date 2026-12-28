@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../services/supabase";
+import { useAuth } from "../../context/AuthContext";
 
 const STATUS_CONFIG = {
   pending:  { label: "PENDING REVIEW", color: "#facc15", bg: "rgba(250,204,21,.08)", border: "rgba(250,204,21,.3)", dot: "#facc15" },
@@ -14,29 +15,39 @@ const readTime = (content) =>
 
 const MyBlogs = () => {
   const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
+  const userId = user?.id || null;
   const [blogs, setBlogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!userId) {
+      navigate("/Login?redirect=/my-blogs", { replace: true });
+      return;
+    }
+
+    let cancelled = false;
     const load = async () => {
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) { navigate("/Login?redirect=/my-blogs"); return; }
+      setLoading(true);
+      try {
+        const { data: rows, error } = await supabase
+          .from("blogs")
+          .select("id,title,category,status,created_at,slug,content")
+          .eq("author_id", userId)
+          .order("created_at", { ascending: false });
 
-      const { data: rows, error } = await supabase
-        .from("blogs")
-        .select("id,title,category,status,created_at,slug,content")
-        .eq("author_id", data.user.id)
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        console.error("MY BLOGS ERROR:", error);
+        if (error) {
+          console.error("MY BLOGS ERROR:", error);
+        }
+        if (!cancelled) setBlogs(rows || []);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-
-      setBlogs(rows || []);
-      setLoading(false);
     };
     load();
-  }, [navigate]);
+    return () => { cancelled = true; };
+  }, [authLoading, userId, navigate]);
 
   const formatDate = (d) =>
     new Date(d).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
@@ -51,8 +62,6 @@ const MyBlogs = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
         @keyframes glitchBlink{0%,93%,100%{opacity:1;text-shadow:0 0 12px #facc15}94%{opacity:.2;text-shadow:4px 0 #facc15}97%{opacity:.8;text-shadow:-3px 0 #facc15}}
         @keyframes termCursor{0%,100%{opacity:1}50%{opacity:0}}
         @keyframes scanline{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}

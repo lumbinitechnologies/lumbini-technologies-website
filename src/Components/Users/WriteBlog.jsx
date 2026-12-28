@@ -2,12 +2,16 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../services/supabase";
+import { useAuth } from "../../context/AuthContext";
 
 const CATEGORIES = ["AI", "Web Development", "Cybersecurity", "Research", "Intern Experience"];
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
 
 const WriteBlog = () => {
   const navigate = useNavigate();
+  const { user, loading: authLoading, isAdmin, adminLoading } = useAuth();
+  const userId = user?.id || null;
+  const userEmail = user?.email || null;
   const [form, setForm] = useState({ title: "", category: "", excerpt: "", content: "" });
   const [coverImage, setCoverImage]     = useState(null);
   const [coverPreview, setCoverPreview] = useState(null);
@@ -15,24 +19,29 @@ const WriteBlog = () => {
   const [toast, setToast]               = useState({ msg: "", type: "" });
   const [accessChecked, setAccessChecked] = useState(false);
 
-  // ── Auth + permission guard ─────────────────────────────────
+  // ── Auth + permission guard (uses cached AuthContext state) ──
   useEffect(() => {
-    const checkAccess = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { navigate("/Login?redirect=/write-blog", { replace: true }); return; }
+    if (authLoading || (userId && adminLoading)) return;
+    if (!userId) {
+      navigate("/Login?redirect=/write-blog", { replace: true });
+      return;
+    }
+    if (isAdmin) {
+      setAccessChecked(true);
+      return;
+    }
 
-      const { data: admin } = await supabase
-        .from("admins").select("id").eq("email", user.email).maybeSingle();
-      if (admin) { setAccessChecked(true); return; }
-
+    let cancelled = false;
+    const checkIntern = async () => {
       const { data: intern } = await supabase
-        .from("interns").select("id").eq("user_id", user.id).maybeSingle();
+        .from("interns").select("id").eq("user_id", userId).maybeSingle();
+      if (cancelled) return;
       if (intern) { setAccessChecked(true); return; }
-
       navigate("/Blogs", { replace: true });
     };
-    checkAccess();
-  }, [navigate]);
+    checkIntern();
+    return () => { cancelled = true; };
+  }, [authLoading, adminLoading, isAdmin, userId, navigate]);
 
   const showToast = (msg, type = "error") => {
     setToast({ msg, type });
@@ -75,19 +84,17 @@ const WriteBlog = () => {
     setLoading(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { navigate("/Login?redirect=/write-blog"); return; }
+      if (!userId || !userEmail) { navigate("/Login?redirect=/write-blog"); return; }
 
       // ── Resolve author ─────────────────────────────────────
       let authorName = "Lumbini Team";
       let authorRole = "Contributor";
 
-      const { data: admin } = await supabase
-        .from("admins").select("name").eq("email", user.email).maybeSingle();
+      const [{ data: admin }, { data: intern }] = await Promise.all([
+        supabase.from("admins").select("name").eq("email", userEmail).maybeSingle(),
+        supabase.from("interns").select("name").eq("user_id", userId).maybeSingle(),
+      ]);
       if (admin?.name) { authorName = admin.name; authorRole = "Administrator"; }
-
-      const { data: intern } = await supabase
-        .from("interns").select("name").eq("user_id", user.id).maybeSingle();
       if (intern?.name) { authorName = intern.name; authorRole = "Intern"; }
 
       // ── Upload cover image ─────────────────────────────────
@@ -124,10 +131,10 @@ const WriteBlog = () => {
         category:     form.category,
         excerpt:      form.excerpt.trim(),
         content:      form.content.trim(),
-        author_id:    user.id,
+        author_id:    userId,
         author_name:  authorName,
         author_role:  authorRole,
-        author_email: user.email,
+        author_email: userEmail,
         cover_image:  coverImageUrl,
         status:       "pending",
         created_at:   new Date().toISOString(),
@@ -149,13 +156,28 @@ const WriteBlog = () => {
     }
   };
 
-  if (!accessChecked) return null;
+  if (!accessChecked) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          minHeight: "80vh",
+          color: "#facc15",
+          fontFamily: "'Share Tech Mono', monospace",
+          fontSize: 13,
+          letterSpacing: "0.08em",
+        }}
+      >
+        // VERIFYING ACCESS...
+      </div>
+    );
+  }
 
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
         @keyframes glitchBlink{0%,93%,100%{opacity:1;text-shadow:0 0 12px #facc15}94%{opacity:.2;text-shadow:4px 0 #facc15}97%{opacity:.8;text-shadow:-3px 0 #facc15}}
         @keyframes termCursor{0%,100%{opacity:1}50%{opacity:0}}
         @keyframes scanline{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}

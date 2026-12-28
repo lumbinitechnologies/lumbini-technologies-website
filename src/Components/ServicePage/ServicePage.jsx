@@ -671,8 +671,6 @@ const SectionIconHeader = ({ animationData, num, text, variant }) => (
 );
 
 const css = `
-@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@600;700;900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
-
 *, *::before, *::after { box-sizing: border-box; }
 
 .sp {

@@ -1,18 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { supabase } from "../../services/supabase";
 import { useAuth } from "../../context/AuthContext";
 
 const Navbar = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout, loading: authLoading } = useAuth();
+  const { user, isAdmin, logout } = useAuth();
 
   const [isSticky, setIsSticky] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
 
   const userMenuRef = useRef(null);
 
@@ -31,7 +29,6 @@ const Navbar = () => {
   const handleLogout = async () => {
     try {
       setUserMenuOpen(false);
-      setIsAdmin(false);
       await logout();
     } catch (err) {
       console.error("Logout error:", err);
@@ -41,30 +38,11 @@ const Navbar = () => {
     }
   };
 
-  const checkAdmin = async (email) => {
-    try {
-      const { data } = await supabase
-        .from("admins")
-        .select("id")
-        .eq("email", email)
-        .maybeSingle();
-      setIsAdmin(!!data);
-    } catch {
-      setIsAdmin(false);
-    }
-  };
-
   useEffect(() => {
     const handleScroll = () => setIsSticky(window.scrollY > 50);
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-
-  useEffect(() => {
-    if (authLoading) return;
-    if (!user) { setIsAdmin(false); return; }
-    checkAdmin(user.email);
-  }, [user, authLoading]);
 
   useEffect(() => { closeMenu(); }, [location]);
 

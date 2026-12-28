@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate } from "react-router-dom";
 import { supabase } from "../../services/supabase";
+import { useAuth } from "../../context/AuthContext";
 
 const STATUS_CFG = {
   pending:  { label: "PENDING",  color: "#facc15", bg: "rgba(250,204,21,.08)", border: "rgba(250,204,21,.3)" },
@@ -81,41 +81,38 @@ const Toast = ({ toast, onClose }) => {
 
 // ── Main ──────────────────────────────────────────────────────
 const BlogManagement = () => {
-  const navigate = useNavigate();
+  const { user: adminUser } = useAuth();
   const [blogs, setBlogs]         = useState([]);
   const [loading, setLoading]     = useState(true);
   const [activeTab, setActiveTab] = useState("pending");
   const [preview, setPreview]     = useState(null);
   const [toast, setToast]         = useState({ msg: "", type: "" });
   const [acting, setActing]       = useState(null);
-  const [adminUser, setAdminUser] = useState(null);
 
-  const showToast = (msg, type = "success") => {
+  const showToast = useCallback((msg, type = "success") => {
     setToast({ msg, type });
     setTimeout(() => setToast({ msg: "", type: "" }), type === "success" ? 4000 : 5000);
-  };
+  }, []);
 
   const loadBlogs = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from("blogs").select("*").order("created_at", { ascending: false });
-    if (error) { console.error("BLOG MANAGEMENT LOAD ERROR:", error); showToast(error.message, "error"); }
-    else setBlogs(data || []);
-    setLoading(false);
-  }, []);
+    try {
+      const { data, error } = await supabase
+        .from("blogs").select("*").order("created_at", { ascending: false });
+      if (error) { console.error("BLOG MANAGEMENT LOAD ERROR:", error); showToast(error.message, "error"); }
+      else setBlogs(data || []);
+    } catch (err) {
+      console.error("BLOG MANAGEMENT LOAD ERROR:", err);
+      showToast(err.message || "Failed to load blogs.", "error");
+    } finally {
+      setLoading(false);
+    }
+  }, [showToast]);
 
+  // AdminRoute already verified authentication and admin privileges
   useEffect(() => {
-    const init = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { navigate("/Login?redirect=/admin/blogs", { replace: true }); return; }
-      const { data: admin } = await supabase
-        .from("admins").select("id").eq("email", user.email).maybeSingle();
-      if (!admin) { navigate("/", { replace: true }); return; }
-      setAdminUser(user);
-      loadBlogs();
-    };
-    init();
-  }, [navigate, loadBlogs]);
+    loadBlogs();
+  }, [loadBlogs]);
 
   const logReview = async (blogId, action) => {
     if (!adminUser) return;
@@ -162,8 +159,6 @@ const BlogManagement = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
         @keyframes glitchBlink{0%,93%,100%{opacity:1;text-shadow:0 0 12px #facc15}94%{opacity:.2;text-shadow:4px 0 #facc15}97%{opacity:.8;text-shadow:-3px 0 #facc15}}
         @keyframes termCursor{0%,100%{opacity:1}50%{opacity:0}}
         @keyframes scanline{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}
@@ -345,10 +340,9 @@ const BlogManagement = () => {
               </div>
 
               {/* Cards */}
-              <AnimatePresence mode="wait">
-                <motion.div key={activeTab}
-                  initial={{opacity:0,x:8}} animate={{opacity:1,x:0}} exit={{opacity:0,x:-8}}
-                  transition={{duration:.18}}>
+              <motion.div key={activeTab}
+                initial={{opacity:0,y:8}} animate={{opacity:1,y:0}}
+                transition={{duration:.16}}>
                   {filteredBlogs.length === 0 ? (
                     <div className="bm-empty">
                       <span className="bm-empty-glyph">
@@ -450,7 +444,6 @@ const BlogManagement = () => {
                     </div>
                   )}
                 </motion.div>
-              </AnimatePresence>
             </motion.div>
           )}
         </div>

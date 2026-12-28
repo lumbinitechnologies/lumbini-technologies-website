@@ -237,7 +237,6 @@ const BlogDetails = () => {
     return (
       <>
         <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
           @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
           .bd-loading{min-height:100vh;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5rem;font-family:'Share Tech Mono',monospace;color:rgba(255,255,255,.25);font-size:.75rem;letter-spacing:.12em}
           .bd-spinner{width:36px;height:36px;border:2px solid rgba(250,204,21,.15);border-top-color:#facc15;border-radius:50%;animation:spin .8s linear infinite}
@@ -255,7 +254,6 @@ const BlogDetails = () => {
     return (
       <>
         <style>{`
-          @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
           .bd-404{min-height:100vh;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:'Share Tech Mono',monospace;text-align:center;padding:2rem}
           .bd-404-code{font-family:'Orbitron',monospace;font-size:5rem;font-weight:900;color:rgba(250,204,21,.12);line-height:1}
           .bd-404-msg{color:rgba(255,255,255,.4);font-size:.85rem;letter-spacing:.1em;margin:1rem 0 2rem}
@@ -284,8 +282,6 @@ const BlogDetails = () => {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
-
         /* ── Animations ── */
         @keyframes glitchBlink{
           0%,90%,100%{opacity:1;text-shadow:0 0 14px color-mix(in srgb,var(--acc) 45%,transparent)}

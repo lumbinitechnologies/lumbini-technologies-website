@@ -1,39 +1,53 @@
-import React, { useEffect, useRef, useState } from "react";
-import { motion, useSpring } from "framer-motion";
+import React, { useEffect, useState } from "react";
+import { motion, useMotionValue, useSpring } from "framer-motion";
 
 const CustomCursor = () => {
   const [enabled, setEnabled] = useState(true);
-  const x = useSpring(0, { stiffness: 400, damping: 40, mass: 0.3 });
-  const y = useSpring(0, { stiffness: 400, damping: 40, mass: 0.3 });
-  const xr = useSpring(0, { stiffness: 200, damping: 30 });
-  const yr = useSpring(0, { stiffness: 200, damping: 30 });
-  const rafRef = useRef(null);
+  const [visible, setVisible] = useState(false);
+
+  // Instant 1:1 tracking for the pointer dot (no spring lag)
+  const x = useMotionValue(-100);
+  const y = useMotionValue(-100);
+
+  // Tight, snappy spring for the subtle outer ring
+  const xr = useSpring(x, { stiffness: 1200, damping: 65, mass: 0.15 });
+  const yr = useSpring(y, { stiffness: 1200, damping: 65, mass: 0.15 });
 
   useEffect(() => {
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    const small = window.matchMedia("(max-width: 768px)").matches;
-    setEnabled(!(reduce || small));
+    const mqReduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const mqSmall = window.matchMedia("(max-width: 768px)");
+    const update = () => setEnabled(!(mqReduce.matches || mqSmall.matches));
+    update();
+    mqReduce.addEventListener?.("change", update);
+    mqSmall.addEventListener?.("change", update);
+    return () => {
+      mqReduce.removeEventListener?.("change", update);
+      mqSmall.removeEventListener?.("change", update);
+    };
   }, []);
 
   useEffect(() => {
     if (!enabled) return;
+    let shown = false;
     const move = (e) => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      rafRef.current = requestAnimationFrame(() => {
-        x.set(e.clientX);
-        y.set(e.clientY);
-        xr.set(e.clientX);
-        yr.set(e.clientY);
-      });
+      x.set(e.clientX);
+      y.set(e.clientY);
+      if (!shown) {
+        shown = true;
+        setVisible(true);
+      }
+    };
+    const leave = () => {
+      shown = false;
+      setVisible(false);
     };
     window.addEventListener("mousemove", move, { passive: true });
+    document.addEventListener("mouseleave", leave);
     return () => {
       window.removeEventListener("mousemove", move);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      document.removeEventListener("mouseleave", leave);
     };
-  }, [enabled, x, y, xr, yr]);
+  }, [enabled, x, y]);
 
   if (!enabled) return null;
 
@@ -52,6 +66,7 @@ const CustomCursor = () => {
           z-index: 99999;
           border-radius: 50%;
           will-change: transform;
+          transition: opacity 0.12s ease;
         }
         .cursor-dot {
           width: 8px;
@@ -73,6 +88,7 @@ const CustomCursor = () => {
           y,
           translateX: "-50%",
           translateY: "-50%",
+          opacity: visible ? 1 : 0,
         }}
         className="cursor-dot"
       />
@@ -83,6 +99,7 @@ const CustomCursor = () => {
           y: yr,
           translateX: "-50%",
           translateY: "-50%",
+          opacity: visible ? 1 : 0,
         }}
         className="cursor-ring"
       />
