@@ -45,9 +45,10 @@ export default function JobManagement() {
   const [filter, setFilter] = useState("all"); // all | open | closed
   const [search, setSearch] = useState("");
 
-  // Create / Edit Modal
+  // Create / Edit Modal & View Details Modal
   const [showModal, setShowModal] = useState(false);
   const [editingJob, setEditingJob] = useState(null);
+  const [viewingJob, setViewingJob] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
 
   const showToast = useCallback((msg, type = "success") => {
@@ -406,43 +407,44 @@ export default function JobManagement() {
           color: #facc15;
         }
 
-        /* ── Job Cards List (Full-width structured, zero overflow) ── */
+        /* ── Compact Job Cards List ── */
         .jm-list {
           display: grid;
           grid-template-columns: minmax(0, 1fr);
-          gap: 18px;
+          gap: 12px;
         }
         .jm-card {
           background: rgba(10, 14, 22, 0.92);
           backdrop-filter: blur(16px);
           -webkit-backdrop-filter: blur(16px);
           border: 1px solid rgba(255, 255, 255, 0.1);
-          border-radius: 14px;
-          overflow: hidden;
+          border-radius: 12px;
+          padding: 16px 20px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
           min-width: 0;
           max-width: 100%;
-          box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
-          transition: border-color 0.2s ease;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+          transition: border-color 0.18s ease;
         }
         .jm-card:hover {
-          border-color: rgba(250, 204, 21, 0.3);
+          border-color: rgba(250, 204, 21, 0.32);
         }
         .jm-card.closed {
-          border-color: rgba(248, 113, 113, 0.2);
+          border-color: rgba(248, 113, 113, 0.22);
           opacity: 0.85;
         }
 
-        .jm-card-header {
-          padding: 20px 24px 16px;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        .jm-card-top {
           display: flex;
           justify-content: space-between;
           align-items: flex-start;
-          gap: 16px;
+          gap: 14px;
           flex-wrap: wrap;
         }
         .jm-card-heading {
-          flex: 1 1 320px;
+          flex: 1 1 280px;
           min-width: 0;
         }
         .jm-title-row {
@@ -450,23 +452,27 @@ export default function JobManagement() {
           align-items: center;
           gap: 10px;
           flex-wrap: wrap;
-          margin-bottom: 10px;
+          margin-bottom: 6px;
         }
         .jm-card-title {
           font-family: 'Syne', sans-serif;
-          font-size: clamp(1.1rem, 2vw, 1.35rem);
+          font-size: 1.08rem;
           font-weight: 800;
           color: #ffffff;
-          line-height: 1.25;
+          line-height: 1.3;
           overflow-wrap: anywhere;
           word-break: break-word;
           margin: 0;
+          cursor: pointer;
+          transition: color 0.15s;
         }
+        .jm-card-title:hover { color: #facc15; }
+
         .jm-status {
           display: inline-flex;
           align-items: center;
-          gap: 6px;
-          padding: 4px 10px;
+          gap: 5px;
+          padding: 3px 9px;
           border-radius: 999px;
           font-family: 'JetBrains Mono', monospace;
           font-size: 10px;
@@ -489,24 +495,24 @@ export default function JobManagement() {
         .jm-meta {
           display: flex;
           flex-wrap: wrap;
-          gap: 8px;
+          gap: 6px;
           font-family: 'JetBrains Mono', monospace;
-          font-size: 11px;
+          font-size: 10.5px;
         }
         .jm-chip {
-          padding: 4px 10px;
-          border-radius: 6px;
+          padding: 3px 8px;
+          border-radius: 5px;
           background: rgba(255, 255, 255, 0.05);
           border: 1px solid rgba(255, 255, 255, 0.1);
-          color: #e2e8f0;
+          color: #cbd5e1;
           overflow-wrap: anywhere;
           word-break: break-word;
           max-width: 100%;
         }
         .jm-chip.type {
           color: #38bdf8;
-          border-color: rgba(56, 189, 248, 0.32);
-          background: rgba(56, 189, 248, 0.1);
+          border-color: rgba(56, 189, 248, 0.3);
+          background: rgba(56, 189, 248, 0.09);
           font-weight: 700;
         }
         .jm-chip.salary {
@@ -515,54 +521,103 @@ export default function JobManagement() {
           background: rgba(250, 204, 21, 0.08);
         }
 
+        .jm-desc-preview {
+          font-size: 13px;
+          line-height: 1.55;
+          color: #94a3b8;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          margin: 0;
+        }
+
+        .jm-card-footer {
+          padding-top: 10px;
+          border-top: 1px solid rgba(255, 255, 255, 0.07);
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+        .jm-dates {
+          display: flex;
+          gap: 14px;
+          flex-wrap: wrap;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 11px;
+          color: #64748b;
+        }
         .jm-actions {
           display: flex;
-          gap: 8px;
+          gap: 6px;
           flex-wrap: wrap;
-          flex-shrink: 0;
+          align-items: center;
         }
         .jm-act {
-          padding: 7px 14px;
-          border-radius: 8px;
+          padding: 6px 12px;
+          border-radius: 7px;
           font-family: 'JetBrains Mono', monospace;
           font-size: 11px;
           font-weight: 700;
           border: 1px solid transparent;
           cursor: pointer;
-          transition: all 0.18s ease;
+          transition: all 0.16s ease;
           white-space: nowrap;
         }
         .jm-act:disabled { opacity: 0.45; cursor: not-allowed; }
+        .jm-act-view {
+          background: rgba(255, 255, 255, 0.06);
+          border-color: rgba(255, 255, 255, 0.15);
+          color: #e2e8f0;
+        }
+        .jm-act-view:hover:not(:disabled) {
+          background: rgba(255, 255, 255, 0.12);
+          color: #fff;
+        }
         .jm-act-edit {
           background: rgba(250, 204, 21, 0.1);
-          border-color: rgba(250, 204, 21, 0.32);
+          border-color: rgba(250, 204, 21, 0.3);
           color: #facc15;
         }
         .jm-act-edit:hover:not(:disabled) { background: rgba(250, 204, 21, 0.2); }
         .jm-act-toggle {
           background: rgba(56, 189, 248, 0.1);
-          border-color: rgba(56, 189, 248, 0.32);
+          border-color: rgba(56, 189, 248, 0.3);
           color: #38bdf8;
         }
         .jm-act-toggle:hover:not(:disabled) { background: rgba(56, 189, 248, 0.2); }
         .jm-act-del {
           background: rgba(248, 113, 113, 0.1);
-          border-color: rgba(248, 113, 113, 0.32);
+          border-color: rgba(248, 113, 113, 0.3);
           color: #f87171;
         }
         .jm-act-del:hover:not(:disabled) { background: rgba(248, 113, 113, 0.2); }
 
-        /* ── Card Content (Full description, responsibilities, requirements) ── */
-        .jm-card-body {
-          padding: 20px 24px;
-          display: flex;
-          flex-direction: column;
-          gap: 18px;
-          min-width: 0;
+        .jm-apps-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 6px 12px;
+          border-radius: 7px;
+          background: rgba(74, 222, 128, 0.1);
+          border: 1px solid rgba(74, 222, 128, 0.3);
+          color: #4ade80;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 11px;
+          font-weight: 700;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: all 0.16s ease;
         }
-        .jm-section {
-          min-width: 0;
-        }
+        .jm-apps-btn:hover { background: rgba(74, 222, 128, 0.2); }
+
+        /* ── View Details Modal Sections ── */
+        .jm-section { min-width: 0; margin-bottom: 16px; }
+        .jm-section:last-child { margin-bottom: 0; }
         .jm-section-label {
           font-family: 'JetBrains Mono', monospace;
           font-size: 10px;
@@ -574,28 +629,21 @@ export default function JobManagement() {
         }
         .jm-section-label.yellow { color: #facc15; }
         .jm-section-label.green { color: #4ade80; }
-
         .jm-desc-full {
-          font-size: 14px;
+          font-size: 13.5px;
           line-height: 1.7;
           color: #e2e8f0;
           white-space: pre-wrap;
           overflow-wrap: anywhere;
           word-break: break-word;
-          background: rgba(255, 255, 255, 0.025);
-          border: 1px solid rgba(255, 255, 255, 0.06);
+          background: rgba(255, 255, 255, 0.03);
+          border: 1px solid rgba(255, 255, 255, 0.07);
           border-radius: 10px;
           padding: 14px 16px;
         }
-
-        .jm-two-col {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 16px;
-        }
         .jm-list-box {
-          background: rgba(255, 255, 255, 0.025);
-          border: 1px solid rgba(255, 255, 255, 0.06);
+          background: rgba(255, 255, 255, 0.03);
+          border: 1px solid rgba(255, 255, 255, 0.07);
           border-radius: 10px;
           padding: 14px 16px;
           min-width: 0;
@@ -613,45 +661,6 @@ export default function JobManagement() {
           word-break: break-word;
         }
         .jm-bullets li:last-child { margin-bottom: 0; }
-
-        /* ── Card Footer ── */
-        .jm-card-footer {
-          padding: 14px 24px;
-          background: rgba(255, 255, 255, 0.025);
-          border-top: 1px solid rgba(255, 255, 255, 0.07);
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 12px;
-          flex-wrap: wrap;
-        }
-        .jm-dates {
-          display: flex;
-          gap: 16px;
-          flex-wrap: wrap;
-          font-family: 'JetBrains Mono', monospace;
-          font-size: 11px;
-          color: #94a3b8;
-        }
-        .jm-apps-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 7px 14px;
-          border-radius: 8px;
-          background: rgba(250, 204, 21, 0.1);
-          border: 1px solid rgba(250, 204, 21, 0.35);
-          color: #facc15;
-          font-family: 'JetBrains Mono', monospace;
-          font-size: 11px;
-          font-weight: 700;
-          cursor: pointer;
-          transition: all 0.18s ease;
-        }
-        .jm-apps-btn:hover {
-          background: rgba(250, 204, 21, 0.2);
-          border-color: #facc15;
-        }
 
         .jm-empty {
           text-align: center;
@@ -813,12 +822,11 @@ export default function JobManagement() {
 
         @media (max-width: 900px) {
           .jm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-          .jm-two-col { grid-template-columns: minmax(0, 1fr); }
           .jm-topbar { top: 60px; }
         }
         @media (max-width: 640px) {
           .jm-form-grid { grid-template-columns: minmax(0, 1fr); }
-          .jm-card-header, .jm-card-body, .jm-card-footer { padding-left: 16px; padding-right: 16px; }
+          .jm-card { padding: 14px 16px; }
           .jm-actions { width: 100%; }
           .jm-act { flex: 1; text-align: center; }
         }
@@ -920,19 +928,21 @@ export default function JobManagement() {
             {filtered.map((job) => {
               const count = appCounts[job.id] || 0;
               const busy = actingId === job.id;
-              const responsibilities = parseLines(job.responsibilities);
-              const requirements = parseLines(job.requirements);
 
               return (
                 <article
                   key={job.id}
                   className={`jm-card${job.is_active ? "" : " closed"}`}
                 >
-                  {/* Header */}
-                  <div className="jm-card-header">
+                  <div className="jm-card-top">
                     <div className="jm-card-heading">
                       <div className="jm-title-row">
-                        <h2 className="jm-card-title">{job.title}</h2>
+                        <h2
+                          className="jm-card-title"
+                          onClick={() => setViewingJob(job)}
+                        >
+                          {job.title}
+                        </h2>
                         <span className={`jm-status ${job.is_active ? "open" : "closed"}`}>
                           {job.is_active ? "● OPEN" : "○ CLOSED"}
                         </span>
@@ -950,7 +960,33 @@ export default function JobManagement() {
                       </div>
                     </div>
 
+                    <button
+                      className="jm-apps-btn"
+                      onClick={() =>
+                        navigate(`/admin-dashboard?jobId=${encodeURIComponent(job.id)}`)
+                      }
+                    >
+                      {count} Applicant{count === 1 ? "" : "s"} →
+                    </button>
+                  </div>
+
+                  <p className="jm-desc-preview">{job.description}</p>
+
+                  <div className="jm-card-footer">
+                    <div className="jm-dates">
+                      <span>Posted: {fmtDate(job.created_at)}</span>
+                      {job.apply_deadline && (
+                        <span>Deadline: {fmtDate(job.apply_deadline)}</span>
+                      )}
+                    </div>
+
                     <div className="jm-actions">
+                      <button
+                        className="jm-act jm-act-view"
+                        onClick={() => setViewingJob(job)}
+                      >
+                        View Details
+                      </button>
                       <button
                         className="jm-act jm-act-edit"
                         disabled={busy}
@@ -974,68 +1010,122 @@ export default function JobManagement() {
                       </button>
                     </div>
                   </div>
-
-                  {/* Full Posting Details */}
-                  <div className="jm-card-body">
-                    <div className="jm-section">
-                      <div className="jm-section-label">Description</div>
-                      <div className="jm-desc-full">{job.description}</div>
-                    </div>
-
-                    {(responsibilities.length > 0 || requirements.length > 0) && (
-                      <div className="jm-two-col">
-                        {responsibilities.length > 0 && (
-                          <div className="jm-list-box">
-                            <div className="jm-section-label yellow">
-                              Responsibilities
-                            </div>
-                            <ul className="jm-bullets">
-                              {responsibilities.map((item, idx) => (
-                                <li key={idx}>{item}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                        {requirements.length > 0 && (
-                          <div className="jm-list-box">
-                            <div className="jm-section-label green">
-                              Requirements
-                            </div>
-                            <ul className="jm-bullets">
-                              {requirements.map((item, idx) => (
-                                <li key={idx}>{item}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Footer */}
-                  <div className="jm-card-footer">
-                    <div className="jm-dates">
-                      <span>Posted: {fmtDate(job.created_at)}</span>
-                      {job.apply_deadline && (
-                        <span>Deadline: {fmtDate(job.apply_deadline)}</span>
-                      )}
-                      {job.created_by && <span>By: {job.created_by}</span>}
-                    </div>
-                    <button
-                      className="jm-apps-btn"
-                      onClick={() =>
-                        navigate(`/admin-dashboard?jobId=${encodeURIComponent(job.id)}`)
-                      }
-                    >
-                      {count} Applicant{count === 1 ? "" : "s"} →
-                    </button>
-                  </div>
                 </article>
               );
             })}
           </div>
         )}
       </div>
+
+      {/* View Details Modal */}
+      {viewingJob && (() => {
+        const vResp = parseLines(viewingJob.responsibilities);
+        const vReq = parseLines(viewingJob.requirements);
+        const vCount = appCounts[viewingJob.id] || 0;
+        return (
+          <div className="jm-modal-overlay" onClick={() => setViewingJob(null)}>
+            <div className="jm-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="jm-modal-head">
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="jm-title-row" style={{ marginBottom: 8 }}>
+                    <div className="jm-modal-title" style={{ overflowWrap: "anywhere", wordBreak: "break-word" }}>
+                      {viewingJob.title}
+                    </div>
+                    <span className={`jm-status ${viewingJob.is_active ? "open" : "closed"}`}>
+                      {viewingJob.is_active ? "● OPEN" : "○ CLOSED"}
+                    </span>
+                  </div>
+                  <div className="jm-meta">
+                    <span className="jm-chip type">{formatEmploymentType(viewingJob.employment_type)}</span>
+                    {viewingJob.department && <span className="jm-chip">{viewingJob.department}</span>}
+                    {viewingJob.location && <span className="jm-chip">{viewingJob.location}</span>}
+                    {viewingJob.experience && <span className="jm-chip">{viewingJob.experience}</span>}
+                    {viewingJob.salary_range && <span className="jm-chip salary">{viewingJob.salary_range}</span>}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="jm-close"
+                  aria-label="Close details"
+                  onClick={() => setViewingJob(null)}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="jm-modal-scroll">
+                <div className="jm-section">
+                  <div className="jm-section-label">Description</div>
+                  <div className="jm-desc-full">{viewingJob.description}</div>
+                </div>
+
+                {vResp.length > 0 && (
+                  <div className="jm-section">
+                    <div className="jm-list-box">
+                      <div className="jm-section-label yellow">Responsibilities</div>
+                      <ul className="jm-bullets">
+                        {vResp.map((item, idx) => <li key={idx}>{item}</li>)}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
+                {vReq.length > 0 && (
+                  <div className="jm-section">
+                    <div className="jm-list-box">
+                      <div className="jm-section-label green">Requirements</div>
+                      <ul className="jm-bullets">
+                        {vReq.map((item, idx) => <li key={idx}>{item}</li>)}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
+                <div className="jm-dates" style={{ marginTop: 12 }}>
+                  <span>Posted: {fmtDate(viewingJob.created_at)}</span>
+                  {viewingJob.apply_deadline && (
+                    <span>Deadline: {fmtDate(viewingJob.apply_deadline)}</span>
+                  )}
+                  {viewingJob.created_by && <span>By: {viewingJob.created_by}</span>}
+                </div>
+              </div>
+
+              <div className="jm-modal-foot">
+                <button
+                  type="button"
+                  className="jm-btn jm-btn-ghost"
+                  onClick={() => setViewingJob(null)}
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  className="jm-apps-btn"
+                  style={{ padding: "9px 14px" }}
+                  onClick={() => {
+                    const id = viewingJob.id;
+                    setViewingJob(null);
+                    navigate(`/admin-dashboard?jobId=${encodeURIComponent(id)}`);
+                  }}
+                >
+                  {vCount} Applicant{vCount === 1 ? "" : "s"} →
+                </button>
+                <button
+                  type="button"
+                  className="jm-btn jm-btn-primary"
+                  onClick={() => {
+                    const jobToEdit = viewingJob;
+                    setViewingJob(null);
+                    openEditModal(jobToEdit);
+                  }}
+                >
+                  Edit Job
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Create / Edit Modal */}
       {showModal && (
