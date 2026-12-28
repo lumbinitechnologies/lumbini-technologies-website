@@ -25,6 +25,12 @@ const EMPTY_FORM = {
   isActive: true,
 };
 
+const parseLines = (text) =>
+  (text || "")
+    .split("\n")
+    .map((l) => l.replace(/^[-•*]\s*/, "").trim())
+    .filter(Boolean);
+
 export default function JobManagement() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -156,7 +162,11 @@ export default function JobManagement() {
   };
 
   const handleDelete = async (job) => {
-    if (!window.confirm(`Delete "${job.title}"? Existing applications will be preserved.`)) {
+    if (
+      !window.confirm(
+        `Delete "${job.title}"? Existing applications will be preserved.`
+      )
+    ) {
       return;
     }
     setActingId(job.id);
@@ -182,18 +192,21 @@ export default function JobManagement() {
     return (
       j.title?.toLowerCase().includes(q) ||
       j.department?.toLowerCase().includes(q) ||
-      j.location?.toLowerCase().includes(q)
+      j.location?.toLowerCase().includes(q) ||
+      j.description?.toLowerCase().includes(q)
     );
   });
 
-  const fmtDate = (d) =>
-    d
-      ? new Date(d).toLocaleDateString("en-IN", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })
-      : "—";
+  const fmtDate = (d) => {
+    if (!d) return "—";
+    const parsed = d.length === 10 ? new Date(`${d}T00:00:00`) : new Date(d);
+    if (Number.isNaN(parsed.getTime())) return d;
+    return parsed.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  };
 
   return (
     <div className="jm-root">
@@ -202,221 +215,623 @@ export default function JobManagement() {
           min-height: 100vh;
           background: transparent;
           color: #e2e8f0;
-          font-family: 'Syne', sans-serif;
-          padding-top: 70px;
+          font-family: 'Plus Jakarta Sans', sans-serif;
+          padding-top: 72px;
           padding-bottom: 5rem;
+          overflow-x: hidden;
         }
+        .jm-root *, .jm-root *::before, .jm-root *::after {
+          box-sizing: border-box;
+        }
+
+        /* ── Topbar ── */
         .jm-topbar {
-          display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-          padding: 18px 36px;
-          border-bottom: 1px solid rgba(250,204,21,0.08);
-          background: rgba(4,4,4,0.88);
-          backdrop-filter: blur(10px);
-          position: sticky; top: 70px; z-index: 50;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          flex-wrap: wrap;
+          padding: 16px clamp(16px, 4vw, 40px);
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+          background: rgba(8, 12, 18, 0.94);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          position: sticky;
+          top: 70px;
+          z-index: 50;
         }
-        .jm-title {
-          display: flex; align-items: center; gap: 10px;
-          font-size: 1rem; font-weight: 800; color: #fff; letter-spacing: 0.04em;
+        .jm-title-group {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          min-width: 0;
         }
         .jm-dot {
-          width: 10px; height: 10px; border-radius: 50%;
-          background: #38bdf8; box-shadow: 0 0 10px rgba(56,189,248,0.6);
+          width: 10px;
+          height: 10px;
+          border-radius: 50%;
+          background: #38bdf8;
+          box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+          flex-shrink: 0;
         }
-        .jm-topbar-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .jm-title {
+          font-family: 'Syne', sans-serif;
+          font-size: 1.05rem;
+          font-weight: 800;
+          color: #fff;
+          letter-spacing: 0.02em;
+        }
+        .jm-subtitle {
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 11px;
+          color: rgba(148, 163, 184, 0.8);
+          margin-top: 2px;
+        }
+        .jm-topbar-actions {
+          display: flex;
+          gap: 8px;
+          align-items: center;
+          flex-wrap: wrap;
+        }
+
         .jm-btn {
-          display: inline-flex; align-items: center; gap: 6px;
-          padding: 8px 14px; border-radius: 8px;
-          font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
-          cursor: pointer; transition: all 0.2s; border: 1px solid transparent; white-space: nowrap;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          padding: 9px 15px;
+          border-radius: 8px;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: all 0.18s ease;
+          border: 1px solid transparent;
+          white-space: nowrap;
         }
         .jm-btn:disabled { opacity: 0.45; cursor: not-allowed; }
         .jm-btn-ghost {
-          background: rgba(255,255,255,0.03); border-color: rgba(255,255,255,0.09); color: #94a3b8;
-        }
-        .jm-btn-ghost:hover:not(:disabled) { color: #facc15; border-color: rgba(250,204,21,0.3); }
-        .jm-btn-primary {
-          background: #facc15; color: #000;
-        }
-        .jm-btn-primary:hover:not(:disabled) {
-          background: #fde047; box-shadow: 0 0 20px rgba(250,204,21,0.25);
-        }
-
-        .jm-body { padding: 32px 36px; max-width: 1360px; margin: 0 auto; }
-
-        .jm-stats {
-          display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px;
-        }
-        .jm-stat {
-          background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06);
-          border-radius: 10px; padding: 16px 20px;
-        }
-        .jm-stat-label {
-          font-family: 'JetBrains Mono', monospace; font-size: 10px;
-          color: rgba(255,255,255,0.35); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 6px;
-        }
-        .jm-stat-num { font-size: 1.9rem; font-weight: 800; line-height: 1; }
-
-        .jm-controls {
-          display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 20px;
-        }
-        .jm-search {
-          flex: 1; min-width: 220px;
-          background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
-          border-radius: 8px; padding: 10px 16px; color: #e2e8f0;
-          font-family: 'Syne', sans-serif; font-size: 14px; outline: none;
-        }
-        .jm-search:focus { border-color: rgba(250,204,21,0.35); }
-        .jm-tabs { display: flex; gap: 6px; }
-        .jm-tab {
-          padding: 7px 14px; border-radius: 8px;
-          background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08);
-          color: #94a3b8; font-family: 'JetBrains Mono', monospace; font-size: 11px;
-          font-weight: 700; text-transform: uppercase; cursor: pointer; transition: all 0.2s;
-        }
-        .jm-tab.active {
-          background: rgba(250,204,21,0.1); border-color: rgba(250,204,21,0.35); color: #facc15;
-        }
-
-        .jm-grid {
-          display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px;
-        }
-        .jm-card {
-          background: rgba(8,12,18,0.82); backdrop-filter: blur(8px);
-          border: 1px solid rgba(255,255,255,0.08);
-          border-radius: 12px; padding: 20px;
-          display: flex; flex-direction: column; gap: 12px;
-          transition: border-color 0.2s;
-        }
-        .jm-card:hover { border-color: rgba(250,204,21,0.28); }
-        .jm-card.closed { opacity: 0.72; }
-        .jm-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-        .jm-card-title { font-size: 1.05rem; font-weight: 800; color: #fff; line-height: 1.3; }
-        .jm-status {
-          display: inline-flex; align-items: center; gap: 5px;
-          padding: 3px 10px; border-radius: 999px;
-          font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
-          white-space: nowrap; flex-shrink: 0;
-        }
-        .jm-status.open {
-          background: rgba(57,255,20,0.1); color: #39ff14; border: 1px solid rgba(57,255,20,0.25);
-        }
-        .jm-status.closed {
-          background: rgba(248,113,113,0.1); color: #f87171; border: 1px solid rgba(248,113,113,0.25);
-        }
-        .jm-meta {
-          display: flex; flex-wrap: wrap; gap: 6px;
-          font-family: 'JetBrains Mono', monospace; font-size: 11px;
-        }
-        .jm-chip {
-          padding: 3px 9px; border-radius: 6px;
-          background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+          background: rgba(255, 255, 255, 0.05);
+          border-color: rgba(255, 255, 255, 0.12);
           color: #cbd5e1;
         }
-        .jm-chip.type { color: #38bdf8; border-color: rgba(56,189,248,0.25); background: rgba(56,189,248,0.06); }
-        .jm-desc {
-          font-size: 13px; color: #94a3b8; line-height: 1.55;
-          display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+        .jm-btn-ghost:hover:not(:disabled) {
+          color: #facc15;
+          border-color: rgba(250, 204, 21, 0.4);
+          background: rgba(250, 204, 21, 0.06);
         }
-        .jm-footer-meta {
-          display: flex; justify-content: space-between; align-items: center;
-          font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(255,255,255,0.35);
-          border-top: 1px solid rgba(255,255,255,0.06); padding-top: 12px;
+        .jm-btn-primary {
+          background: #facc15;
+          color: #090d14;
         }
-        .jm-apps-link {
-          background: none; border: none; color: #facc15;
-          font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
-          cursor: pointer; padding: 0;
+        .jm-btn-primary:hover:not(:disabled) {
+          background: #fde047;
+          box-shadow: 0 4px 18px rgba(250, 204, 21, 0.28);
+          transform: translateY(-1px);
         }
-        .jm-apps-link:hover { text-decoration: underline; }
-        .jm-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+        /* ── Container ── */
+        .jm-body {
+          padding: 28px clamp(16px, 4vw, 40px);
+          max-width: 1280px;
+          width: 100%;
+          margin: 0 auto;
+        }
+
+        /* ── Stats ── */
+        .jm-stats {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 14px;
+          margin-bottom: 24px;
+        }
+        .jm-stat {
+          background: rgba(10, 14, 22, 0.9);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          border-top: 2px solid var(--stat-accent, #facc15);
+          border-radius: 12px;
+          padding: 18px 20px;
+          min-width: 0;
+        }
+        .jm-stat-label {
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 10px;
+          color: #94a3b8;
+          text-transform: uppercase;
+          letter-spacing: 0.12em;
+          margin-bottom: 8px;
+        }
+        .jm-stat-num {
+          font-family: 'Syne', sans-serif;
+          font-size: 2rem;
+          font-weight: 800;
+          line-height: 1;
+          color: var(--stat-accent, #facc15);
+        }
+
+        /* ── Toolbar ── */
+        .jm-controls {
+          display: flex;
+          gap: 12px;
+          align-items: center;
+          flex-wrap: wrap;
+          margin-bottom: 20px;
+          background: rgba(10, 14, 22, 0.88);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          border-radius: 12px;
+          padding: 12px;
+        }
+        .jm-search {
+          flex: 1 1 260px;
+          min-width: 0;
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 8px;
+          padding: 10px 14px;
+          color: #f1f5f9;
+          font-family: 'Plus Jakarta Sans', sans-serif;
+          font-size: 14px;
+          outline: none;
+          transition: border-color 0.18s;
+        }
+        .jm-search::placeholder { color: #64748b; }
+        .jm-search:focus { border-color: rgba(250, 204, 21, 0.5); }
+
+        .jm-tabs {
+          display: flex;
+          gap: 6px;
+          flex-wrap: wrap;
+        }
+        .jm-tab {
+          padding: 8px 14px;
+          border-radius: 8px;
+          background: rgba(255, 255, 255, 0.03);
+          border: 1px solid rgba(255, 255, 255, 0.09);
+          color: #94a3b8;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 11px;
+          font-weight: 700;
+          text-transform: uppercase;
+          cursor: pointer;
+          transition: all 0.18s;
+        }
+        .jm-tab:hover { color: #f8fafc; }
+        .jm-tab.active {
+          background: rgba(250, 204, 21, 0.14);
+          border-color: rgba(250, 204, 21, 0.45);
+          color: #facc15;
+        }
+
+        /* ── Job Cards List (Full-width structured, zero overflow) ── */
+        .jm-list {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 18px;
+        }
+        .jm-card {
+          background: rgba(10, 14, 22, 0.92);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          border-radius: 14px;
+          overflow: hidden;
+          min-width: 0;
+          max-width: 100%;
+          box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+          transition: border-color 0.2s ease;
+        }
+        .jm-card:hover {
+          border-color: rgba(250, 204, 21, 0.3);
+        }
+        .jm-card.closed {
+          border-color: rgba(248, 113, 113, 0.2);
+          opacity: 0.85;
+        }
+
+        .jm-card-header {
+          padding: 20px 24px 16px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 16px;
+          flex-wrap: wrap;
+        }
+        .jm-card-heading {
+          flex: 1 1 320px;
+          min-width: 0;
+        }
+        .jm-title-row {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-wrap: wrap;
+          margin-bottom: 10px;
+        }
+        .jm-card-title {
+          font-family: 'Syne', sans-serif;
+          font-size: clamp(1.1rem, 2vw, 1.35rem);
+          font-weight: 800;
+          color: #ffffff;
+          line-height: 1.25;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          margin: 0;
+        }
+        .jm-status {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 4px 10px;
+          border-radius: 999px;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          white-space: nowrap;
+          flex-shrink: 0;
+        }
+        .jm-status.open {
+          background: rgba(57, 255, 20, 0.12);
+          color: #4ade80;
+          border: 1px solid rgba(74, 222, 128, 0.35);
+        }
+        .jm-status.closed {
+          background: rgba(248, 113, 113, 0.12);
+          color: #f87171;
+          border: 1px solid rgba(248, 113, 113, 0.35);
+        }
+
+        .jm-meta {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 11px;
+        }
+        .jm-chip {
+          padding: 4px 10px;
+          border-radius: 6px;
+          background: rgba(255, 255, 255, 0.05);
+          border: 1px solid rgba(255, 255, 255, 0.1);
+          color: #e2e8f0;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          max-width: 100%;
+        }
+        .jm-chip.type {
+          color: #38bdf8;
+          border-color: rgba(56, 189, 248, 0.32);
+          background: rgba(56, 189, 248, 0.1);
+          font-weight: 700;
+        }
+        .jm-chip.salary {
+          color: #facc15;
+          border-color: rgba(250, 204, 21, 0.28);
+          background: rgba(250, 204, 21, 0.08);
+        }
+
+        .jm-actions {
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+          flex-shrink: 0;
+        }
         .jm-act {
-          flex: 1; min-width: 72px; padding: 6px 10px; border-radius: 6px;
-          font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
-          border: 1px solid transparent; cursor: pointer; transition: all 0.2s;
-        }
-        .jm-act:disabled { opacity: 0.45; cursor: not-allowed; }
-        .jm-act-edit { background: rgba(250,204,21,0.08); border-color: rgba(250,204,21,0.25); color: #facc15; }
-        .jm-act-edit:hover:not(:disabled) { background: rgba(250,204,21,0.16); }
-        .jm-act-toggle { background: rgba(56,189,248,0.08); border-color: rgba(56,189,248,0.25); color: #38bdf8; }
-        .jm-act-toggle:hover:not(:disabled) { background: rgba(56,189,248,0.16); }
-        .jm-act-del { background: rgba(248,113,113,0.08); border-color: rgba(248,113,113,0.25); color: #f87171; }
-        .jm-act-del:hover:not(:disabled) { background: rgba(248,113,113,0.16); }
-
-        .jm-empty {
-          text-align: center; padding: 64px 20px;
-          background: rgba(255,255,255,0.015); border: 1px dashed rgba(250,204,21,0.15);
-          border-radius: 12px; color: rgba(255,255,255,0.35);
-          font-family: 'JetBrains Mono', monospace; font-size: 13px;
-        }
-
-        /* Modal */
-        .jm-modal-overlay {
-          position: fixed; inset: 0; background: rgba(0,0,0,0.82);
-          z-index: 1200; display: flex; align-items: center; justify-content: center;
-          backdrop-filter: blur(5px); padding: 18px; overflow-y: auto;
-        }
-        .jm-modal {
-          background: #0a0f16; border: 1px solid rgba(250,204,21,0.22);
-          border-radius: 14px; width: min(680px, 100%); max-height: 90vh; overflow-y: auto;
-          padding: 26px;
-        }
-        .jm-modal-head {
-          display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;
-        }
-        .jm-modal-title { font-size: 1.15rem; font-weight: 800; color: #fff; }
-        .jm-close {
-          background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
-          color: #94a3b8; width: 30px; height: 30px; border-radius: 6px; cursor: pointer; font-size: 15px;
-        }
-        .jm-close:hover { color: #f87171; border-color: rgba(248,113,113,0.35); }
-        .jm-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .jm-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
-        .jm-field.full { grid-column: 1 / -1; }
-        .jm-label {
-          font-family: 'JetBrains Mono', monospace; font-size: 10px;
-          color: rgba(250,204,21,0.7); text-transform: uppercase; letter-spacing: 0.1em;
-        }
-        .jm-input, .jm-select, .jm-textarea {
-          width: 100%; background: rgba(255,255,255,0.04);
-          border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
-          padding: 9px 12px; color: #e2e8f0; font-size: 13px;
-          font-family: 'Plus Jakarta Sans', sans-serif; outline: none; color-scheme: dark;
-        }
-        .jm-input:focus, .jm-select:focus, .jm-textarea:focus {
-          border-color: rgba(250,204,21,0.45);
-        }
-        .jm-select option { background: #0c121d; color: #fff; }
-        .jm-textarea { resize: vertical; line-height: 1.5; }
-        .jm-check {
-          display: flex; align-items: center; gap: 8px;
-          font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #cbd5e1;
-          margin: 6px 0 18px; cursor: pointer;
-        }
-        .jm-modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
-
-        .jm-toast {
-          position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
-          z-index: 1300; padding: 10px 22px; border-radius: 999px;
-          font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
+          padding: 7px 14px;
+          border-radius: 8px;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 11px;
+          font-weight: 700;
+          border: 1px solid transparent;
+          cursor: pointer;
+          transition: all 0.18s ease;
           white-space: nowrap;
         }
-        .jm-toast.success { background: #39ff14; color: #000; }
-        .jm-toast.error { background: #f87171; color: #000; }
+        .jm-act:disabled { opacity: 0.45; cursor: not-allowed; }
+        .jm-act-edit {
+          background: rgba(250, 204, 21, 0.1);
+          border-color: rgba(250, 204, 21, 0.32);
+          color: #facc15;
+        }
+        .jm-act-edit:hover:not(:disabled) { background: rgba(250, 204, 21, 0.2); }
+        .jm-act-toggle {
+          background: rgba(56, 189, 248, 0.1);
+          border-color: rgba(56, 189, 248, 0.32);
+          color: #38bdf8;
+        }
+        .jm-act-toggle:hover:not(:disabled) { background: rgba(56, 189, 248, 0.2); }
+        .jm-act-del {
+          background: rgba(248, 113, 113, 0.1);
+          border-color: rgba(248, 113, 113, 0.32);
+          color: #f87171;
+        }
+        .jm-act-del:hover:not(:disabled) { background: rgba(248, 113, 113, 0.2); }
+
+        /* ── Card Content (Full description, responsibilities, requirements) ── */
+        .jm-card-body {
+          padding: 20px 24px;
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+          min-width: 0;
+        }
+        .jm-section {
+          min-width: 0;
+        }
+        .jm-section-label {
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.14em;
+          text-transform: uppercase;
+          color: #94a3b8;
+          margin-bottom: 8px;
+        }
+        .jm-section-label.yellow { color: #facc15; }
+        .jm-section-label.green { color: #4ade80; }
+
+        .jm-desc-full {
+          font-size: 14px;
+          line-height: 1.7;
+          color: #e2e8f0;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          background: rgba(255, 255, 255, 0.025);
+          border: 1px solid rgba(255, 255, 255, 0.06);
+          border-radius: 10px;
+          padding: 14px 16px;
+        }
+
+        .jm-two-col {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px;
+        }
+        .jm-list-box {
+          background: rgba(255, 255, 255, 0.025);
+          border: 1px solid rgba(255, 255, 255, 0.06);
+          border-radius: 10px;
+          padding: 14px 16px;
+          min-width: 0;
+        }
+        .jm-bullets {
+          margin: 0;
+          padding-left: 18px;
+          font-size: 13.5px;
+          line-height: 1.65;
+          color: #cbd5e1;
+        }
+        .jm-bullets li {
+          margin-bottom: 4px;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+        }
+        .jm-bullets li:last-child { margin-bottom: 0; }
+
+        /* ── Card Footer ── */
+        .jm-card-footer {
+          padding: 14px 24px;
+          background: rgba(255, 255, 255, 0.025);
+          border-top: 1px solid rgba(255, 255, 255, 0.07);
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          flex-wrap: wrap;
+        }
+        .jm-dates {
+          display: flex;
+          gap: 16px;
+          flex-wrap: wrap;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 11px;
+          color: #94a3b8;
+        }
+        .jm-apps-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 7px 14px;
+          border-radius: 8px;
+          background: rgba(250, 204, 21, 0.1);
+          border: 1px solid rgba(250, 204, 21, 0.35);
+          color: #facc15;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 11px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: all 0.18s ease;
+        }
+        .jm-apps-btn:hover {
+          background: rgba(250, 204, 21, 0.2);
+          border-color: #facc15;
+        }
+
+        .jm-empty {
+          text-align: center;
+          padding: 64px 24px;
+          background: rgba(10, 14, 22, 0.88);
+          border: 1px dashed rgba(250, 204, 21, 0.22);
+          border-radius: 14px;
+          color: #94a3b8;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 13px;
+        }
+
+        /* ── Create / Edit Modal ── */
+        .jm-modal-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(2, 6, 12, 0.82);
+          z-index: 1200;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          padding: 20px;
+        }
+        .jm-modal {
+          background: #0c111a;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          border-radius: 16px;
+          width: min(720px, 100%);
+          max-height: 90vh;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+        }
+        .jm-modal-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 18px 24px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+          flex-shrink: 0;
+        }
+        .jm-modal-title {
+          font-family: 'Syne', sans-serif;
+          font-size: 1.15rem;
+          font-weight: 800;
+          color: #fff;
+        }
+        .jm-close {
+          background: rgba(255, 255, 255, 0.06);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          color: #cbd5e1;
+          width: 32px;
+          height: 32px;
+          border-radius: 8px;
+          cursor: pointer;
+          font-size: 14px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: all 0.18s;
+        }
+        .jm-close:hover {
+          color: #f87171;
+          border-color: rgba(248, 113, 113, 0.45);
+          background: rgba(248, 113, 113, 0.1);
+        }
+        .jm-modal-form {
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+          flex: 1;
+        }
+        .jm-modal-scroll {
+          padding: 20px 24px;
+          overflow-y: auto;
+          flex: 1;
+        }
+        .jm-form-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 14px;
+        }
+        .jm-field {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          min-width: 0;
+        }
+        .jm-field.full { grid-column: 1 / -1; }
+        .jm-label {
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 10px;
+          font-weight: 700;
+          color: rgba(250, 204, 21, 0.85);
+          text-transform: uppercase;
+          letter-spacing: 0.1em;
+        }
+        .jm-input, .jm-select, .jm-textarea {
+          width: 100%;
+          min-width: 0;
+          background: rgba(255, 255, 255, 0.04);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          border-radius: 8px;
+          padding: 10px 12px;
+          color: #f1f5f9;
+          font-size: 13.5px;
+          font-family: 'Plus Jakarta Sans', sans-serif;
+          outline: none;
+          color-scheme: dark;
+          transition: border-color 0.18s;
+        }
+        .jm-input:focus, .jm-select:focus, .jm-textarea:focus {
+          border-color: rgba(250, 204, 21, 0.55);
+        }
+        .jm-select option { background: #0c121d; color: #fff; }
+        .jm-textarea {
+          resize: vertical;
+          line-height: 1.6;
+        }
+        .jm-check {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 12px;
+          color: #cbd5e1;
+          margin-top: 16px;
+          cursor: pointer;
+        }
+        .jm-modal-foot {
+          display: flex;
+          gap: 10px;
+          justify-content: flex-end;
+          padding: 14px 24px;
+          border-top: 1px solid rgba(255, 255, 255, 0.08);
+          background: rgba(255, 255, 255, 0.02);
+          flex-shrink: 0;
+        }
+
+        .jm-toast {
+          position: fixed;
+          bottom: 28px;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 1300;
+          padding: 10px 22px;
+          border-radius: 999px;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 12px;
+          font-weight: 700;
+          white-space: nowrap;
+          box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+        }
+        .jm-toast.success { background: #4ade80; color: #052e16; }
+        .jm-toast.error { background: #f87171; color: #450a0a; }
 
         @media (max-width: 900px) {
-          .jm-stats { grid-template-columns: repeat(2, 1fr); }
-          .jm-topbar { top: 60px; padding: 14px 16px; }
-          .jm-body { padding: 20px 16px; }
-          .jm-grid { grid-template-columns: 1fr; }
-          .jm-form-grid { grid-template-columns: 1fr; }
+          .jm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .jm-two-col { grid-template-columns: minmax(0, 1fr); }
+          .jm-topbar { top: 60px; }
+        }
+        @media (max-width: 640px) {
+          .jm-form-grid { grid-template-columns: minmax(0, 1fr); }
+          .jm-card-header, .jm-card-body, .jm-card-footer { padding-left: 16px; padding-right: 16px; }
+          .jm-actions { width: 100%; }
+          .jm-act { flex: 1; text-align: center; }
         }
       `}</style>
 
       {/* Topbar */}
       <div className="jm-topbar">
-        <div className="jm-title">
+        <div className="jm-title-group">
           <div className="jm-dot" />
-          Job Postings
+          <div>
+            <div className="jm-title">Job Postings</div>
+            <div className="jm-subtitle">Manage open roles &amp; applicants</div>
+          </div>
         </div>
         <div className="jm-topbar-actions">
           <button
@@ -437,37 +852,37 @@ export default function JobManagement() {
       <div className="jm-body">
         {/* Stats */}
         <div className="jm-stats">
-          <div className="jm-stat">
+          <div className="jm-stat" style={{ "--stat-accent": "#facc15" }}>
             <div className="jm-stat-label">Total Postings</div>
-            <div className="jm-stat-num" style={{ color: "#facc15" }}>{jobs.length}</div>
+            <div className="jm-stat-num">{jobs.length}</div>
           </div>
-          <div className="jm-stat">
+          <div className="jm-stat" style={{ "--stat-accent": "#4ade80" }}>
             <div className="jm-stat-label">Open Positions</div>
-            <div className="jm-stat-num" style={{ color: "#39ff14" }}>{openCount}</div>
+            <div className="jm-stat-num">{openCount}</div>
           </div>
-          <div className="jm-stat">
+          <div className="jm-stat" style={{ "--stat-accent": "#f87171" }}>
             <div className="jm-stat-label">Closed</div>
-            <div className="jm-stat-num" style={{ color: "#f87171" }}>{closedCount}</div>
+            <div className="jm-stat-num">{closedCount}</div>
           </div>
-          <div className="jm-stat">
+          <div className="jm-stat" style={{ "--stat-accent": "#38bdf8" }}>
             <div className="jm-stat-label">Job Applications</div>
-            <div className="jm-stat-num" style={{ color: "#38bdf8" }}>{totalJobApps}</div>
+            <div className="jm-stat-num">{totalJobApps}</div>
           </div>
         </div>
 
-        {/* Controls */}
+        {/* Toolbar */}
         <div className="jm-controls">
           <input
             className="jm-search"
-            placeholder="Search by title, department, or location..."
+            placeholder="Search by title, department, location, or description..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           <div className="jm-tabs">
             {[
-              { key: "all", label: "All" },
-              { key: "open", label: "Open" },
-              { key: "closed", label: "Closed" },
+              { key: "all", label: `All (${jobs.length})` },
+              { key: "open", label: `Open (${openCount})` },
+              { key: "closed", label: `Closed (${closedCount})` },
             ].map((t) => (
               <button
                 key={t.key}
@@ -501,66 +916,121 @@ export default function JobManagement() {
             )}
           </div>
         ) : (
-          <div className="jm-grid">
+          <div className="jm-list">
             {filtered.map((job) => {
               const count = appCounts[job.id] || 0;
               const busy = actingId === job.id;
+              const responsibilities = parseLines(job.responsibilities);
+              const requirements = parseLines(job.requirements);
+
               return (
-                <div key={job.id} className={`jm-card${job.is_active ? "" : " closed"}`}>
-                  <div className="jm-card-top">
-                    <div className="jm-card-title">{job.title}</div>
-                    <span className={`jm-status ${job.is_active ? "open" : "closed"}`}>
-                      {job.is_active ? "● OPEN" : "○ CLOSED"}
-                    </span>
+                <article
+                  key={job.id}
+                  className={`jm-card${job.is_active ? "" : " closed"}`}
+                >
+                  {/* Header */}
+                  <div className="jm-card-header">
+                    <div className="jm-card-heading">
+                      <div className="jm-title-row">
+                        <h2 className="jm-card-title">{job.title}</h2>
+                        <span className={`jm-status ${job.is_active ? "open" : "closed"}`}>
+                          {job.is_active ? "● OPEN" : "○ CLOSED"}
+                        </span>
+                      </div>
+                      <div className="jm-meta">
+                        <span className="jm-chip type">
+                          {formatEmploymentType(job.employment_type)}
+                        </span>
+                        {job.department && <span className="jm-chip">{job.department}</span>}
+                        {job.location && <span className="jm-chip">{job.location}</span>}
+                        {job.experience && <span className="jm-chip">{job.experience}</span>}
+                        {job.salary_range && (
+                          <span className="jm-chip salary">{job.salary_range}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="jm-actions">
+                      <button
+                        className="jm-act jm-act-edit"
+                        disabled={busy}
+                        onClick={() => openEditModal(job)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="jm-act jm-act-toggle"
+                        disabled={busy}
+                        onClick={() => handleToggleActive(job)}
+                      >
+                        {job.is_active ? "Close" : "Reopen"}
+                      </button>
+                      <button
+                        className="jm-act jm-act-del"
+                        disabled={busy}
+                        onClick={() => handleDelete(job)}
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="jm-meta">
-                    <span className="jm-chip type">{formatEmploymentType(job.employment_type)}</span>
-                    {job.department && <span className="jm-chip">{job.department}</span>}
-                    {job.location && <span className="jm-chip">{job.location}</span>}
-                    {job.experience && <span className="jm-chip">{job.experience}</span>}
-                    {job.salary_range && <span className="jm-chip">{job.salary_range}</span>}
+                  {/* Full Posting Details */}
+                  <div className="jm-card-body">
+                    <div className="jm-section">
+                      <div className="jm-section-label">Description</div>
+                      <div className="jm-desc-full">{job.description}</div>
+                    </div>
+
+                    {(responsibilities.length > 0 || requirements.length > 0) && (
+                      <div className="jm-two-col">
+                        {responsibilities.length > 0 && (
+                          <div className="jm-list-box">
+                            <div className="jm-section-label yellow">
+                              Responsibilities
+                            </div>
+                            <ul className="jm-bullets">
+                              {responsibilities.map((item, idx) => (
+                                <li key={idx}>{item}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {requirements.length > 0 && (
+                          <div className="jm-list-box">
+                            <div className="jm-section-label green">
+                              Requirements
+                            </div>
+                            <ul className="jm-bullets">
+                              {requirements.map((item, idx) => (
+                                <li key={idx}>{item}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
-                  <div className="jm-desc">{job.description}</div>
-
-                  <div className="jm-footer-meta">
-                    <span>
-                      Posted {fmtDate(job.created_at)}
-                      {job.apply_deadline ? ` · Due ${fmtDate(job.apply_deadline)}` : ""}
-                    </span>
+                  {/* Footer */}
+                  <div className="jm-card-footer">
+                    <div className="jm-dates">
+                      <span>Posted: {fmtDate(job.created_at)}</span>
+                      {job.apply_deadline && (
+                        <span>Deadline: {fmtDate(job.apply_deadline)}</span>
+                      )}
+                      {job.created_by && <span>By: {job.created_by}</span>}
+                    </div>
                     <button
-                      className="jm-apps-link"
-                      onClick={() => navigate(`/admin-dashboard?jobId=${encodeURIComponent(job.id)}`)}
+                      className="jm-apps-btn"
+                      onClick={() =>
+                        navigate(`/admin-dashboard?jobId=${encodeURIComponent(job.id)}`)
+                      }
                     >
-                      {count} applicant{count === 1 ? "" : "s"} →
+                      {count} Applicant{count === 1 ? "" : "s"} →
                     </button>
                   </div>
-
-                  <div className="jm-actions">
-                    <button
-                      className="jm-act jm-act-edit"
-                      disabled={busy}
-                      onClick={() => openEditModal(job)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="jm-act jm-act-toggle"
-                      disabled={busy}
-                      onClick={() => handleToggleActive(job)}
-                    >
-                      {job.is_active ? "Close" : "Reopen"}
-                    </button>
-                    <button
-                      className="jm-act jm-act-del"
-                      disabled={busy}
-                      onClick={() => handleDelete(job)}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
+                </article>
               );
             })}
           </div>
@@ -575,130 +1045,139 @@ export default function JobManagement() {
               <div className="jm-modal-title">
                 {editingJob ? "Edit Job Posting" : "Post New Job"}
               </div>
-              <button className="jm-close" onClick={() => setShowModal(false)}>✕</button>
+              <button
+                type="button"
+                className="jm-close"
+                aria-label="Close modal"
+                onClick={() => setShowModal(false)}
+              >
+                ✕
+              </button>
             </div>
 
-            <form onSubmit={handleSave}>
-              <div className="jm-form-grid">
-                <div className="jm-field full">
-                  <label className="jm-label">Job Title *</label>
+            <form className="jm-modal-form" onSubmit={handleSave}>
+              <div className="jm-modal-scroll">
+                <div className="jm-form-grid">
+                  <div className="jm-field full">
+                    <label className="jm-label">Job Title *</label>
+                    <input
+                      className="jm-input"
+                      required
+                      placeholder="e.g. Full-Stack Software Engineer"
+                      value={form.title}
+                      onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="jm-field">
+                    <label className="jm-label">Department</label>
+                    <input
+                      className="jm-input"
+                      placeholder="e.g. Engineering, AI/ML, Design"
+                      value={form.department}
+                      onChange={(e) => setForm({ ...form, department: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="jm-field">
+                    <label className="jm-label">Employment Type</label>
+                    <select
+                      className="jm-select"
+                      value={form.employmentType}
+                      onChange={(e) => setForm({ ...form, employmentType: e.target.value })}
+                    >
+                      {EMPLOYMENT_TYPES.map((t) => (
+                        <option key={t.value} value={t.value}>{t.label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="jm-field">
+                    <label className="jm-label">Location</label>
+                    <input
+                      className="jm-input"
+                      placeholder="e.g. Vijayawada / Hybrid / Remote"
+                      value={form.location}
+                      onChange={(e) => setForm({ ...form, location: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="jm-field">
+                    <label className="jm-label">Experience</label>
+                    <input
+                      className="jm-input"
+                      placeholder="e.g. Fresher / 0-2 Years"
+                      value={form.experience}
+                      onChange={(e) => setForm({ ...form, experience: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="jm-field">
+                    <label className="jm-label">Salary / Stipend (Optional)</label>
+                    <input
+                      className="jm-input"
+                      placeholder="e.g. ₹4–6 LPA / Competitive"
+                      value={form.salaryRange}
+                      onChange={(e) => setForm({ ...form, salaryRange: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="jm-field">
+                    <label className="jm-label">Application Deadline (Optional)</label>
+                    <input
+                      type="date"
+                      className="jm-input"
+                      value={form.applyDeadline}
+                      onChange={(e) => setForm({ ...form, applyDeadline: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="jm-field full">
+                    <label className="jm-label">Description *</label>
+                    <textarea
+                      rows={5}
+                      required
+                      className="jm-textarea"
+                      placeholder="Describe the role, team, and impact..."
+                      value={form.description}
+                      onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="jm-field full">
+                    <label className="jm-label">Requirements (one per line)</label>
+                    <textarea
+                      rows={4}
+                      className="jm-textarea"
+                      placeholder={"Proficiency in React & Node.js\nStrong understanding of SQL / Supabase\nGood communication skills"}
+                      value={form.requirements}
+                      onChange={(e) => setForm({ ...form, requirements: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="jm-field full">
+                    <label className="jm-label">Responsibilities (one per line, optional)</label>
+                    <textarea
+                      rows={3}
+                      className="jm-textarea"
+                      placeholder={"Build and maintain web applications\nCollaborate in sprint reviews"}
+                      value={form.responsibilities}
+                      onChange={(e) => setForm({ ...form, responsibilities: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <label className="jm-check">
                   <input
-                    className="jm-input"
-                    required
-                    placeholder="e.g. Full-Stack Software Engineer"
-                    value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    type="checkbox"
+                    checked={form.isActive}
+                    onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
                   />
-                </div>
-
-                <div className="jm-field">
-                  <label className="jm-label">Department</label>
-                  <input
-                    className="jm-input"
-                    placeholder="e.g. Engineering, AI/ML, Design"
-                    value={form.department}
-                    onChange={(e) => setForm({ ...form, department: e.target.value })}
-                  />
-                </div>
-
-                <div className="jm-field">
-                  <label className="jm-label">Employment Type</label>
-                  <select
-                    className="jm-select"
-                    value={form.employmentType}
-                    onChange={(e) => setForm({ ...form, employmentType: e.target.value })}
-                  >
-                    {EMPLOYMENT_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>{t.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="jm-field">
-                  <label className="jm-label">Location</label>
-                  <input
-                    className="jm-input"
-                    placeholder="e.g. Vijayawada / Hybrid / Remote"
-                    value={form.location}
-                    onChange={(e) => setForm({ ...form, location: e.target.value })}
-                  />
-                </div>
-
-                <div className="jm-field">
-                  <label className="jm-label">Experience</label>
-                  <input
-                    className="jm-input"
-                    placeholder="e.g. Fresher / 0-2 Years"
-                    value={form.experience}
-                    onChange={(e) => setForm({ ...form, experience: e.target.value })}
-                  />
-                </div>
-
-                <div className="jm-field">
-                  <label className="jm-label">Salary / Stipend (Optional)</label>
-                  <input
-                    className="jm-input"
-                    placeholder="e.g. ₹4–6 LPA / Competitive"
-                    value={form.salaryRange}
-                    onChange={(e) => setForm({ ...form, salaryRange: e.target.value })}
-                  />
-                </div>
-
-                <div className="jm-field">
-                  <label className="jm-label">Application Deadline (Optional)</label>
-                  <input
-                    type="date"
-                    className="jm-input"
-                    value={form.applyDeadline}
-                    onChange={(e) => setForm({ ...form, applyDeadline: e.target.value })}
-                  />
-                </div>
-
-                <div className="jm-field full">
-                  <label className="jm-label">Description *</label>
-                  <textarea
-                    rows={4}
-                    required
-                    className="jm-textarea"
-                    placeholder="Describe the role, team, and impact..."
-                    value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  />
-                </div>
-
-                <div className="jm-field full">
-                  <label className="jm-label">Requirements (one per line)</label>
-                  <textarea
-                    rows={4}
-                    className="jm-textarea"
-                    placeholder={"Proficiency in React & Node.js\nStrong understanding of SQL / Supabase\nGood communication skills"}
-                    value={form.requirements}
-                    onChange={(e) => setForm({ ...form, requirements: e.target.value })}
-                  />
-                </div>
-
-                <div className="jm-field full">
-                  <label className="jm-label">Responsibilities (one per line, optional)</label>
-                  <textarea
-                    rows={3}
-                    className="jm-textarea"
-                    placeholder={"Build and maintain web applications\nCollaborate in sprint reviews"}
-                    value={form.responsibilities}
-                    onChange={(e) => setForm({ ...form, responsibilities: e.target.value })}
-                  />
-                </div>
+                  Publish immediately (visible on Careers page)
+                </label>
               </div>
 
-              <label className="jm-check">
-                <input
-                  type="checkbox"
-                  checked={form.isActive}
-                  onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                />
-                Publish immediately (visible on Careers page)
-              </label>
-
-              <div className="jm-modal-actions">
+              <div className="jm-modal-foot">
                 <button
                   type="button"
                   className="jm-btn jm-btn-ghost"

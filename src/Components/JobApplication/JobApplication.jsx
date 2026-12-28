@@ -234,12 +234,14 @@ export default function JobApplication() {
     .ja-title {
       font-family: 'Orbitron', sans-serif; font-size: clamp(1.2rem, 3vw, 1.75rem);
       font-weight: 800; color: #fff; margin-bottom: 0.75rem;
+      overflow-wrap: anywhere; word-break: break-word; line-height: 1.25;
     }
-    .ja-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ja-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
     .ja-chip {
       font-family: 'Share Tech Mono', monospace; font-size: 0.68rem;
       padding: 3px 10px; border-radius: 6px;
       background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1;
+      overflow-wrap: anywhere; word-break: break-word; max-width: 100%;
     }
     .ja-chip.type { color: #38bdf8; border-color: rgba(56,189,248,0.3); background: rgba(56,189,248,0.08); }
 

@@ -446,41 +446,95 @@ const Career = () => {
             transparent;
         }
 
+        .jobs-section .section-container {
+          max-width: 72rem;
+          width: 100%;
+          min-width: 0;
+        }
+
         .jobs-grid {
-          display: grid; gap: 1.25rem;
-          grid-template-columns: 1fr; margin-top: 1rem;
+          display: grid;
+          gap: 1.5rem;
+          grid-template-columns: minmax(0, 1fr);
+          margin-top: 1.25rem;
+          width: 100%;
+        }
+
+        .jobs-grid > div {
+          min-width: 0;
+          max-width: 100%;
         }
 
         .job-card {
-          background: rgba(5, 5, 10, 0.45);
-          backdrop-filter: blur(8px);
-          -webkit-backdrop-filter: blur(8px);
-          border: 1px solid rgba(250,204,21,0.2);
-          border-radius: 10px;
-          padding: clamp(1.2rem, 2.5vw, 1.75rem);
-          position: relative; overflow: hidden;
-          transition: all 0.3s ease;
-          animation: borderPulse 4s ease-in-out infinite;
+          background: rgba(10, 14, 22, 0.88);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
+          border: 1px solid rgba(250,204,21,0.22);
+          border-radius: 14px;
+          padding: clamp(1.35rem, 2.5vw, 2rem);
+          position: relative;
+          overflow: hidden;
+          min-width: 0;
+          max-width: 100%;
+          width: 100%;
+          box-sizing: border-box;
+          transition: all 0.25s ease;
+          box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
         }
 
         .job-card:hover {
-          border-color: rgba(250,204,21,0.5);
-          transform: translateY(-3px);
-          box-shadow: 0 12px 40px rgba(250,204,21,0.1);
+          border-color: rgba(250,204,21,0.52);
+          transform: translateY(-2px);
+          box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(250,204,21,0.18);
         }
 
         /* Matrix green corner accent */
         .job-card::after {
           content: '';
           position: absolute; top: 0; right: 0;
-          width: 60px; height: 60px;
+          width: 80px; height: 80px;
           background: radial-gradient(circle at top right, rgba(57,255,20,0.08), transparent 70%);
           pointer-events: none;
         }
 
         .job-card-top {
-          display: flex; align-items: center; gap: 0.6rem;
-          margin-bottom: 0.5rem;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 0.75rem;
+          margin-bottom: 0.85rem;
+          min-width: 0;
+        }
+
+        .job-chips {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.45rem;
+          min-width: 0;
+        }
+
+        .job-chip {
+          font-size: 0.68rem;
+          font-family: 'Share Tech Mono', monospace;
+          padding: 3px 10px;
+          border-radius: 6px;
+          border: 1px solid rgba(255,255,255,0.14);
+          background: rgba(255,255,255,0.04);
+          color: #cbd5e1;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          max-width: 100%;
+        }
+        .job-chip.yellow {
+          color: #facc15;
+          border-color: rgba(250,204,21,0.3);
+          background: rgba(250,204,21,0.08);
+        }
+        .job-chip.blue {
+          color: #38bdf8;
+          border-color: rgba(56,189,248,0.3);
+          background: rgba(56,189,248,0.08);
         }
 
         .job-status-dot {
@@ -492,32 +546,128 @@ const Career = () => {
         }
 
         .job-status-label {
-          font-size: 0.62rem; color: #39ff14;
-          letter-spacing: 0.18em; text-transform: uppercase;
+          font-size: 0.68rem; color: #4ade80;
+          letter-spacing: 0.14em; text-transform: uppercase;
           font-family: 'Share Tech Mono', monospace;
+          overflow-wrap: anywhere;
+          word-break: break-word;
         }
 
         .job-title {
           font-family: 'Orbitron', sans-serif;
-          font-size: clamp(1rem, 2vw, 1.2rem);
-          font-weight: 700; color: #fff;
-          margin-bottom: 0.75rem; letter-spacing: 1px;
-          text-transform: uppercase;
+          font-size: clamp(1.05rem, 2.2vw, 1.35rem);
+          font-weight: 800; color: #fff;
+          margin-bottom: 0.75rem; letter-spacing: 0.04em;
+          line-height: 1.3;
+          overflow-wrap: anywhere;
+          word-break: break-word;
         }
 
         .job-description {
-          color: rgba(255,255,255,0.45);
-          font-size: clamp(0.72rem, 1.2vw, 0.8rem);
-          line-height: 1.75; margin-bottom: 1.25rem;
+          color: rgba(226,232,240,0.78);
+          font-size: clamp(0.85rem, 1.3vw, 0.94rem);
+          line-height: 1.7;
+          margin-bottom: 1.1rem;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          display: -webkit-box;
+          -webkit-line-clamp: 4;
+          -webkit-box-orient: vertical;
+          overflow: hidden;
         }
 
         .job-divider {
           height: 1px;
-          background: linear-gradient(90deg, rgba(250,204,21,0.25), rgba(57,255,20,0.15), transparent);
+          background: linear-gradient(90deg, rgba(250,204,21,0.28), rgba(57,255,20,0.16), transparent);
           margin-bottom: 1.25rem;
         }
 
-        .modal-actions { display: flex; gap: 1rem; }
+        /* ── Career Job Details Modal ── */
+        .jm-view-overlay {
+          position: fixed;
+          inset: 0;
+          background: rgba(2, 6, 12, 0.84);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          z-index: 1200;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 18px;
+        }
+        .jm-view-modal {
+          background: #0b1019;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          border-radius: 16px;
+          width: min(720px, 100%);
+          max-height: 88vh;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          color: #e2e8f0;
+          box-shadow: 0 24px 72px rgba(0, 0, 0, 0.7);
+          min-width: 0;
+        }
+        .jm-view-head {
+          padding: 20px 24px;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          gap: 14px;
+          flex-shrink: 0;
+        }
+        .jm-view-body {
+          padding: 20px 24px;
+          overflow-y: auto;
+          overflow-x: hidden;
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 18px;
+        }
+        .jm-view-section {
+          background: rgba(255, 255, 255, 0.025);
+          border: 1px solid rgba(255, 255, 255, 0.07);
+          border-radius: 10px;
+          padding: 15px 17px;
+          min-width: 0;
+        }
+        .jm-view-text {
+          font-size: 0.92rem;
+          line-height: 1.72;
+          color: #e2e8f0;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+          margin: 0;
+        }
+        .jm-view-list {
+          margin: 0;
+          padding-left: 18px;
+          color: #cbd5e1;
+          font-size: 0.9rem;
+          line-height: 1.7;
+        }
+        .jm-view-list li {
+          margin-bottom: 4px;
+          overflow-wrap: anywhere;
+          word-break: break-word;
+        }
+        .jm-view-foot {
+          padding: 14px 24px;
+          border-top: 1px solid rgba(255, 255, 255, 0.08);
+          background: rgba(255, 255, 255, 0.02);
+          display: flex;
+          gap: 10px;
+          justify-content: flex-end;
+          flex-wrap: wrap;
+          flex-shrink: 0;
+        }
+
+        .modal-actions { display: flex; gap: 0.85rem; flex-wrap: wrap; }
 
         .btn-primary {
           padding: 0.65rem 2rem;
@@ -684,30 +834,18 @@ const Career = () => {
                   viewport={{ once: true }}
                 >
                   <div className="job-card">
-                    <div className="job-card-top" style={{ flexWrap: "wrap", justifyContent: "space-between" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                    <div className="job-card-top">
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", minWidth: 0 }}>
                         <span className="job-status-dot" />
                         <span className="job-status-label">
                           {formatEmploymentType(job.employment_type)}
                           {job.department ? ` · ${job.department}` : ""}
                         </span>
                       </div>
-                      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                        {job.location && (
-                          <span style={{ fontSize: "0.66rem", fontFamily: "'Share Tech Mono', monospace", color: "rgba(255,255,255,0.6)", padding: "2px 8px", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 4 }}>
-                            {job.location}
-                          </span>
-                        )}
-                        {job.experience && (
-                          <span style={{ fontSize: "0.66rem", fontFamily: "'Share Tech Mono', monospace", color: "#facc15", padding: "2px 8px", border: "1px solid rgba(250,204,21,0.28)", borderRadius: 4 }}>
-                            {job.experience}
-                          </span>
-                        )}
-                        {job.salary_range && (
-                          <span style={{ fontSize: "0.66rem", fontFamily: "'Share Tech Mono', monospace", color: "#38bdf8", padding: "2px 8px", border: "1px solid rgba(56,189,248,0.28)", borderRadius: 4 }}>
-                            {job.salary_range}
-                          </span>
-                        )}
+                      <div className="job-chips">
+                        {job.location && <span className="job-chip">{job.location}</span>}
+                        {job.experience && <span className="job-chip yellow">{job.experience}</span>}
+                        {job.salary_range && <span className="job-chip blue">{job.salary_range}</span>}
                       </div>
                     </div>
 
@@ -715,14 +853,14 @@ const Career = () => {
                     <p className="job-description">{job.description}</p>
 
                     {job.apply_deadline && (
-                      <p style={{ fontSize: "0.68rem", fontFamily: "'Share Tech Mono', monospace", color: "rgba(250,204,21,0.7)", marginBottom: "1rem" }}>
+                      <p style={{ fontSize: "0.72rem", fontFamily: "'Share Tech Mono', monospace", color: "rgba(250,204,21,0.8)", marginBottom: "1rem" }}>
                         // Apply by: {new Date(job.apply_deadline + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
                       </p>
                     )}
 
                     <div className="job-divider" />
 
-                    <div className="modal-actions" style={{ flexWrap: "wrap" }}>
+                    <div className="modal-actions">
                       <button onClick={() => handleApplyJob(job.id)} className="btn-primary">
                         APPLY NOW
                       </button>
@@ -731,14 +869,14 @@ const Career = () => {
                         onClick={() => setSelectedJob(job)}
                         style={{
                           padding: "0.65rem 1.5rem",
-                          background: "transparent",
+                          background: "rgba(250,204,21,0.06)",
                           color: "#facc15",
                           fontFamily: "'Orbitron', monospace",
                           fontSize: "0.74rem",
                           fontWeight: 700,
                           letterSpacing: "1.5px",
                           textTransform: "uppercase",
-                          border: "1px solid rgba(250,204,21,0.35)",
+                          border: "1px solid rgba(250,204,21,0.38)",
                           borderRadius: "6px",
                           cursor: "pointer",
                         }}
@@ -781,113 +919,112 @@ const Career = () => {
 
         {/* ── Job Details Modal ── */}
         {selectedJob && (
-          <div
-            onClick={() => setSelectedJob(null)}
-            style={{
-              position: "fixed",
-              inset: 0,
-              background: "rgba(0,0,0,0.82)",
-              backdropFilter: "blur(5px)",
-              zIndex: 1200,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "18px",
-            }}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                background: "#0a0f16",
-                border: "1px solid rgba(250,204,21,0.3)",
-                borderRadius: "14px",
-                width: "min(680px, 100%)",
-                maxHeight: "88vh",
-                overflowY: "auto",
-                padding: "26px",
-                color: "#e2e8f0",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 14 }}>
-                <div>
-                  <div style={{ fontSize: "0.66rem", fontFamily: "'Share Tech Mono', monospace", color: "#39ff14", letterSpacing: "0.14em", marginBottom: 6 }}>
+          <div className="jm-view-overlay" onClick={() => setSelectedJob(null)}>
+            <div className="jm-view-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="jm-view-head">
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div className="job-status-label" style={{ marginBottom: 8 }}>
                     {formatEmploymentType(selectedJob.employment_type)}
                     {selectedJob.department ? ` · ${selectedJob.department}` : ""}
                     {selectedJob.location ? ` · ${selectedJob.location}` : ""}
                   </div>
-                  <h2 style={{ fontFamily: "'Orbitron', sans-serif", fontSize: "1.3rem", color: "#fff", margin: 0 }}>
+                  <h2
+                    style={{
+                      fontFamily: "'Orbitron', sans-serif",
+                      fontSize: "clamp(1.1rem, 2.4vw, 1.45rem)",
+                      color: "#fff",
+                      margin: 0,
+                      lineHeight: 1.25,
+                      overflowWrap: "anywhere",
+                      wordBreak: "break-word",
+                    }}
+                  >
                     {selectedJob.title}
                   </h2>
                 </div>
                 <button
+                  type="button"
+                  aria-label="Close job details"
                   onClick={() => setSelectedJob(null)}
                   style={{
                     background: "rgba(255,255,255,0.06)",
-                    border: "1px solid rgba(255,255,255,0.12)",
+                    border: "1px solid rgba(255,255,255,0.14)",
                     color: "#cbd5e1",
-                    width: 32,
-                    height: 32,
-                    borderRadius: 6,
+                    width: 34,
+                    height: 34,
+                    borderRadius: 8,
                     cursor: "pointer",
+                    flexShrink: 0,
+                    fontSize: 15,
                   }}
                 >
                   ✕
                 </button>
               </div>
 
-              {(selectedJob.experience || selectedJob.salary_range || selectedJob.apply_deadline) && (
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16, fontFamily: "'Share Tech Mono', monospace", fontSize: "0.72rem" }}>
-                  {selectedJob.experience && <span style={{ padding: "4px 10px", background: "rgba(250,204,21,0.08)", border: "1px solid rgba(250,204,21,0.25)", color: "#facc15", borderRadius: 6 }}>Exp: {selectedJob.experience}</span>}
-                  {selectedJob.salary_range && <span style={{ padding: "4px 10px", background: "rgba(56,189,248,0.08)", border: "1px solid rgba(56,189,248,0.25)", color: "#38bdf8", borderRadius: 6 }}>{selectedJob.salary_range}</span>}
-                  {selectedJob.apply_deadline && <span style={{ padding: "4px 10px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)", color: "#cbd5e1", borderRadius: 6 }}>Deadline: {selectedJob.apply_deadline}</span>}
-                </div>
-              )}
+              <div className="jm-view-body">
+                {(selectedJob.experience || selectedJob.salary_range || selectedJob.apply_deadline) && (
+                  <div className="job-chips">
+                    {selectedJob.experience && <span className="job-chip yellow">Exp: {selectedJob.experience}</span>}
+                    {selectedJob.salary_range && <span className="job-chip blue">{selectedJob.salary_range}</span>}
+                    {selectedJob.apply_deadline && (
+                      <span className="job-chip">
+                        Deadline: {new Date(selectedJob.apply_deadline + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}
+                      </span>
+                    )}
+                  </div>
+                )}
 
-              <div style={{ fontSize: "0.92rem", lineHeight: 1.7, color: "#cbd5e1", whiteSpace: "pre-wrap", marginBottom: 18 }}>
-                {selectedJob.description}
+                <div className="jm-view-section">
+                  <div style={{ fontFamily: "'Share Tech Mono', monospace", fontSize: "0.7rem", color: "#94a3b8", letterSpacing: "0.14em", marginBottom: 8, textTransform: "uppercase" }}>
+                    // Description
+                  </div>
+                  <p className="jm-view-text">{selectedJob.description}</p>
+                </div>
+
+                {selectedJob.responsibilities && (
+                  <div className="jm-view-section">
+                    <div style={{ fontFamily: "'Share Tech Mono', monospace", fontSize: "0.7rem", color: "#facc15", letterSpacing: "0.14em", marginBottom: 8, textTransform: "uppercase" }}>
+                      // Responsibilities
+                    </div>
+                    <ul className="jm-view-list">
+                      {selectedJob.responsibilities
+                        .split("\n")
+                        .map((l) => l.replace(/^[-•*]\s*/, "").trim())
+                        .filter(Boolean)
+                        .map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                    </ul>
+                  </div>
+                )}
+
+                {selectedJob.requirements && (
+                  <div className="jm-view-section">
+                    <div style={{ fontFamily: "'Share Tech Mono', monospace", fontSize: "0.7rem", color: "#4ade80", letterSpacing: "0.14em", marginBottom: 8, textTransform: "uppercase" }}>
+                      // Requirements
+                    </div>
+                    <ul className="jm-view-list">
+                      {selectedJob.requirements
+                        .split("\n")
+                        .map((l) => l.replace(/^[-•*]\s*/, "").trim())
+                        .filter(Boolean)
+                        .map((item, idx) => (
+                          <li key={idx}>{item}</li>
+                        ))}
+                    </ul>
+                  </div>
+                )}
               </div>
 
-              {selectedJob.responsibilities && (
-                <div style={{ marginBottom: 18 }}>
-                  <div style={{ fontFamily: "'Share Tech Mono', monospace", fontSize: "0.7rem", color: "#facc15", letterSpacing: "0.14em", marginBottom: 8 }}>
-                    // RESPONSIBILITIES
-                  </div>
-                  <ul style={{ paddingLeft: 18, color: "#cbd5e1", fontSize: "0.88rem", lineHeight: 1.7 }}>
-                    {selectedJob.responsibilities
-                      .split("\n")
-                      .map((l) => l.replace(/^[-•*]\s*/, "").trim())
-                      .filter(Boolean)
-                      .map((item, idx) => (
-                        <li key={idx}>{item}</li>
-                      ))}
-                  </ul>
-                </div>
-              )}
-
-              {selectedJob.requirements && (
-                <div style={{ marginBottom: 22 }}>
-                  <div style={{ fontFamily: "'Share Tech Mono', monospace", fontSize: "0.7rem", color: "#39ff14", letterSpacing: "0.14em", marginBottom: 8 }}>
-                    // REQUIREMENTS
-                  </div>
-                  <ul style={{ paddingLeft: 18, color: "#cbd5e1", fontSize: "0.88rem", lineHeight: 1.7 }}>
-                    {selectedJob.requirements
-                      .split("\n")
-                      .map((l) => l.replace(/^[-•*]\s*/, "").trim())
-                      .filter(Boolean)
-                      .map((item, idx) => (
-                        <li key={idx}>{item}</li>
-                      ))}
-                  </ul>
-                </div>
-              )}
-
-              <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
+              <div className="jm-view-foot">
                 <button
+                  type="button"
                   onClick={() => setSelectedJob(null)}
                   style={{
                     padding: "0.65rem 1.4rem",
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(255,255,255,0.12)",
+                    background: "rgba(255,255,255,0.05)",
+                    border: "1px solid rgba(255,255,255,0.14)",
                     borderRadius: 6,
                     color: "#cbd5e1",
                     cursor: "pointer",
@@ -897,6 +1034,7 @@ const Career = () => {
                   Close
                 </button>
                 <button
+                  type="button"
                   className="btn-primary"
                   onClick={() => {
                     const id = selectedJob.id;

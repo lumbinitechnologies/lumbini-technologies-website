@@ -1099,9 +1099,10 @@ const AdminDashboard = () => {
         .adm-drawer-key { font-size: 12px; color: rgba(255,255,255,0.2); font-family: 'JetBrains Mono', monospace; flex-shrink: 0; }
         .adm-drawer-val { font-size: 13px; color: #64748b; text-align: right; word-break: break-word; }
         .adm-drawer-answer {
-          font-size: 13px; color: #475569; line-height: 1.6;
-          background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05);
+          font-size: 13px; color: #cbd5e1; line-height: 1.65;
+          background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
           border-radius: 8px; padding: 12px 14px; margin-top: 6px;
+          white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
         }
         .adm-drawer-resume-btn {
           display: inline-flex; align-items: center; gap: 6px; margin-top: 8px;
